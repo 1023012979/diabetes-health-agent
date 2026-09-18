@@ -3,21 +3,31 @@
 直接调用 DeepSeek API，使用 SQLite 存储数据
 启动方式：python app.py
 """
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 import os
 import sys
+import logging
 
 # 导入本地模块
 sys.path.insert(0, os.path.dirname(__file__))
+from config import Config
 import database
 import deepseek_client
+
+# ===== 日志配置 =====
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__, static_folder=None)
 CORS(app)  # 允许跨域
 
 # 初始化数据库
 database.init_db()
+logger.info(f'数据库初始化完成: {Config.DB_PATH}')
 
 # ========== 真实图片加载（完全离线，本地图片转base64） ==========
 import base64
@@ -25,9 +35,13 @@ import base64
 def img_to_base64(filename):
     """读取本地图片并转成base64 data URI"""
     filepath = os.path.join(os.path.dirname(__file__), 'images', filename)
-    with open(filepath, 'rb') as f:
-        img_bytes = f.read()
-    return 'data:image/jpeg;base64,' + base64.b64encode(img_bytes).decode('utf-8')
+    try:
+        with open(filepath, 'rb') as f:
+            img_bytes = f.read()
+        return 'data:image/jpeg;base64,' + base64.b64encode(img_bytes).decode('utf-8')
+    except FileNotFoundError:
+        logger.warning(f'图片文件不存在: {filepath}')
+        return ''
 
 # ========== 静态数据（首页展示用） ==========
 STATIC_DATA = {
@@ -67,9 +81,22 @@ STATIC_DATA = {
 }
 
 
+# ========== 错误处理 ==========
+@app.errorhandler(404)
+def not_found(e):
+    return jsonify({'success': False, 'error': '接口不存在'}), 404
+
+
+@app.errorhandler(500)
+def internal_error(e):
+    logger.error(f'服务器内部错误: {e}')
+    return jsonify({'success': False, 'error': '服务器内部错误'}), 500
+
+
 # ========== 首页数据 ==========
 @app.route('/api/home', methods=['GET'])
 def get_home_data():
+    logger.info('获取首页数据')
     return jsonify({'success': True, 'data': STATIC_DATA})
 
 
@@ -93,29 +120,44 @@ def get_diabetes_type(type_id):
 @app.route('/api/auth/register', methods=['POST'])
 def register():
     data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': '请求数据不能为空'}), 400
+
     username = data.get('username', '').strip()
     password = data.get('password', '').strip()
+
     if not username or not password:
-        return jsonify({'success': False, 'error': '用户名和密码不能为空'})
+        return jsonify({'success': False, 'error': '用户名和密码不能为空'}), 400
     if len(username) < 2 or len(password) < 6:
-        return jsonify({'success': False, 'error': '用户名至少2位，密码至少6位'})
+        return jsonify({'success': False, 'error': '用户名至少2位，密码至少6位'}), 400
+
     if database.register_user(username, password):
+        logger.info(f'用户注册成功: {username}')
         return jsonify({'success': True, 'message': '注册成功'})
-    return jsonify({'success': False, 'error': '用户名已存在'})
+    return jsonify({'success': False, 'error': '用户名已存在'}), 409
 
 
 @app.route('/api/auth/login', methods=['POST'])
 def login():
     data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': '请求数据不能为空'}), 400
+
     username = data.get('username', '').strip()
     password = data.get('password', '').strip()
+
+    if not username or not password:
+        return jsonify({'success': False, 'error': '用户名和密码不能为空'}), 400
+
     user = database.login_user(username, password)
     if user:
+        logger.info(f'用户登录成功: {username}')
         return jsonify({
             'success': True,
             'data': {'username': user['username'], 'role': user['role']}
         })
-    return jsonify({'success': False, 'error': '用户名或密码错误'})
+    logger.warning(f'用户登录失败: {username}')
+    return jsonify({'success': False, 'error': '用户名或密码错误'}), 401
 
 
 # ========== 健康档案 ==========
@@ -128,7 +170,11 @@ def get_profile(username):
 @app.route('/api/profile/<username>', methods=['POST'])
 def save_profile(username):
     data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': '请求数据不能为空'}), 400
+
     database.save_health_profile(username, data)
+    logger.info(f'健康档案保存成功: {username}')
     return jsonify({'success': True, 'message': '保存成功'})
 
 
@@ -136,11 +182,18 @@ def save_profile(username):
 @app.route('/api/assess', methods=['POST'])
 def assess():
     data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': '请求数据不能为空'}), 400
+
     result = deepseek_client.assess_risk(data)
     # 保存到档案
     profile = dict(data)
     profile.update(result)
-    database.save_health_profile(data.get('username', ''), profile)
+    username = data.get('username', '')
+    if username:
+        database.save_health_profile(username, profile)
+
+    logger.info(f'风险评估完成: {username}, 得分: {result.get("score")}')
     return jsonify({'success': True, 'data': result})
 
 
@@ -148,10 +201,15 @@ def assess():
 @app.route('/api/plan', methods=['POST'])
 def generate_plan():
     data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': '请求数据不能为空'}), 400
+
     username = data.get('username', '')
     plan = deepseek_client.generate_plan(data)
     if username:
         database.save_plan(username, plan)
+
+    logger.info(f'方案生成完成: {username}')
     return jsonify({'success': True, 'data': plan})
 
 
@@ -167,12 +225,20 @@ def get_plan(username):
 @app.route('/api/checkin', methods=['POST'])
 def do_checkin():
     data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': '请求数据不能为空'}), 400
+
     username = data.get('username', '')
     date = data.get('date', '')
     checkin_type = data.get('type', '')
+
+    if not username or not date or not checkin_type:
+        return jsonify({'success': False, 'error': '参数不完整'}), 400
+
     if database.add_checkin(username, date, checkin_type):
+        logger.info(f'打卡成功: {username}, {date}, {checkin_type}')
         return jsonify({'success': True, 'message': '打卡成功'})
-    return jsonify({'success': False, 'error': '今日已打卡'})
+    return jsonify({'success': False, 'error': '今日已打卡'}), 409
 
 
 @app.route('/api/checkin/cancel', methods=['POST'])
@@ -181,9 +247,10 @@ def cancel_checkin():
     username = data.get('username', '')
     date = data.get('date', '')
     checkin_type = data.get('type', '')
+
     if database.cancel_checkin(username, date, checkin_type):
         return jsonify({'success': True, 'message': '已取消打卡'})
-    return jsonify({'success': False, 'error': '未找到打卡记录'})
+    return jsonify({'success': False, 'error': '未找到打卡记录'}), 404
 
 
 @app.route('/api/checkin/<username>/<date>', methods=['GET'])
@@ -201,6 +268,8 @@ def get_stats(username):
 @app.route('/api/checkin/history/<username>', methods=['GET'])
 def get_history(username):
     days = request.args.get('days', 7, type=int)
+    if days < 1 or days > 365:
+        days = 7
     history = database.get_checkin_history(username, days)
     return jsonify({'success': True, 'data': history})
 
@@ -209,12 +278,15 @@ def get_history(username):
 @app.route('/api/chat', methods=['POST'])
 def chat():
     data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': '请求数据不能为空'}), 400
+
     username = data.get('username', '')
     message = data.get('message', '')
     chat_type = data.get('chatType', 'ai')
 
     if not message:
-        return jsonify({'success': False, 'error': '消息不能为空'})
+        return jsonify({'success': False, 'error': '消息不能为空'}), 400
 
     # 保存用户消息
     database.save_chat(username, 'user', message, chat_type)
@@ -232,6 +304,7 @@ def chat():
     # 保存AI回复
     database.save_chat(username, 'assistant', answer, chat_type)
 
+    logger.info(f'AI对话: {username}, type={chat_type}')
     return jsonify({
         'success': True,
         'data': {'answer': answer, 'conversationId': f'conv_{username}'}
@@ -251,6 +324,7 @@ def clear_chat():
     username = data.get('username', '')
     chat_type = data.get('chatType', 'ai')
     database.clear_chat_history(username, chat_type)
+    logger.info(f'清空对话: {username}, type={chat_type}')
     return jsonify({'success': True, 'message': '已清空对话记录'})
 
 
@@ -262,6 +336,7 @@ def health():
         'success': True,
         'data': {
             'status': 'running',
+            'version': Config.APP_VERSION,
             'llm_provider': provider,
             'ollama_model': deepseek_client.OLLAMA_MODEL if provider == 'ollama' else None,
             'database': 'sqlite'
@@ -271,8 +346,9 @@ def health():
 
 if __name__ == '__main__':
     print('=' * 50)
-    print('糖尿病预治智能助手 - 后端服务启动中...')
-    print(f'数据库: SQLite ({database.DB_PATH})')
+    print(f'{Config.APP_NAME} - 后端服务启动中...')
+    print(f'版本: {Config.APP_VERSION}')
+    print(f'数据库: SQLite ({Config.DB_PATH})')
     print(f'LLM提供商: {deepseek_client.LLM_PROVIDER}')
     if deepseek_client.LLM_PROVIDER == 'ollama':
         print(f'Ollama模型: {deepseek_client.OLLAMA_MODEL}')
@@ -281,6 +357,6 @@ if __name__ == '__main__':
         print(f'DeepSeek API: {"已启用" if deepseek_client.DEEPSEEK_API_KEY else "未配置"}')
     else:
         print('使用本地模拟数据')
-    print('访问地址: http://localhost:5000')
+    print(f'访问地址: http://{Config.HOST}:{Config.PORT}')
     print('=' * 50)
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(host=Config.HOST, port=Config.PORT, debug=Config.DEBUG)

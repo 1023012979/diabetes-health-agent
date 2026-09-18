@@ -5,14 +5,25 @@ SQLite 数据库模块
 import sqlite3
 import os
 import json
+import hashlib
 from datetime import datetime
+from config import Config
 
-DB_PATH = os.path.join(os.path.dirname(__file__), 'diabetes.db')
+DB_PATH = Config.DB_PATH
+
+
+def hash_password(password, salt=None):
+    """密码加密（SHA256 + 盐值）"""
+    if salt is None:
+        salt = Config.PASSWORD_SALT
+    return hashlib.sha256((salt + password).encode('utf-8')).hexdigest()
 
 
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    # 启用外键约束
+    conn.execute('PRAGMA foreign_keys = ON')
     return conn
 
 
@@ -94,11 +105,13 @@ def init_db():
 
     conn.commit()
 
-    # 初始化演示账号
+    # 初始化演示账号（密码加密存储）
     c.execute("SELECT COUNT(*) as cnt FROM users WHERE username='user'")
     if c.fetchone()['cnt'] == 0:
-        c.execute("INSERT INTO users (username, password, role) VALUES ('user', 'user123', 'user')")
-        c.execute("INSERT INTO users (username, password, role) VALUES ('admin', 'admin123', 'admin')")
+        c.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+                  ('user', hash_password('user123'), 'user'))
+        c.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+                  ('admin', hash_password('admin123'), 'admin'))
         conn.commit()
 
     conn.close()
@@ -109,7 +122,8 @@ def register_user(username, password):
     try:
         conn = get_conn()
         c = conn.cursor()
-        c.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password))
+        hashed_pwd = hash_password(password)
+        c.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, hashed_pwd))
         conn.commit()
         conn.close()
         return True
@@ -120,7 +134,8 @@ def register_user(username, password):
 def login_user(username, password):
     conn = get_conn()
     c = conn.cursor()
-    c.execute("SELECT * FROM users WHERE username=? AND password=?", (username, password))
+    hashed_pwd = hash_password(password)
+    c.execute("SELECT * FROM users WHERE username=? AND password=?", (username, hashed_pwd))
     user = c.fetchone()
     conn.close()
     return dict(user) if user else None
@@ -181,7 +196,6 @@ def get_health_profile(username):
     if not row:
         return None
     d = dict(row)
-    # 转换字段名，和前端保持一致
     return {
         'age': d['age'],
         'gender': d['gender'],
