@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生活打卡 - 糖尿病预治智能助手</title>
+    <link rel="stylesheet" href="../lib/font-awesome/css/all.min.css">
+    <script src="../lib/tailwind.min.js"></script>
+    <script src="../js/mock-data.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script>var PAGE_PREFIX = "../";</script>
+    <script src="../js/index.js"></script>
+    <link rel="stylesheet" href="css/lifeadvice.css">
+    <script src="js/lifeadvice.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="sticky top-0 bg-white shadow-sm z-10">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center">
+                <button onclick="Utils.goBack()" class="text-gray-600 mr-2">
+                    <i class="fas fa-chevron-left text-lg"></i>
+                </button>
+                <i class="fas fa-heartbeat text-green-600 text-xl mr-2"></i>
+                <h2 class="text-lg font-bold text-gray-800">每日打卡</h2>
+            </div>
+            <div class="flex space-x-3">
+                <button onclick="showRecords()" class="text-gray-600 hover:text-blue-600 transition">
+                    <i class="fas fa-history text-lg"></i>
+                </button>
+                <button onclick="showAnalysis()" class="text-gray-600 hover:text-blue-600 transition">
+                    <i class="fas fa-chart-line text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="pb-8 px-4 pt-4">
+        <!-- 今日打卡进度 -->
+        <div class="bg-gradient-to-r from-green-500 to-teal-500 rounded-xl p-4 mb-4 text-white shadow-lg">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-base font-bold">今日打卡进度</h3>
+                <span class="text-sm" id="todayDate"></span>
+            </div>
+            <div class="flex items-center">
+                <div class="flex-1 bg-white bg-opacity-30 rounded-full h-3 mr-3">
+                    <div id="progressBar" class="bg-white h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <span class="text-lg font-bold" id="progressText">0/6</span>
+            </div>
+            <p class="text-xs mt-2 opacity-90" id="encourageText">开始今天的健康打卡吧！</p>
+        </div>
+
+        <!-- 打卡项目列表 -->
+        <div class="bg-white rounded-xl p-4 shadow-sm">
+            <h3 class="text-base font-bold text-gray-800 mb-4">打卡项目</h3>
+            <div id="checkinList" class="space-y-3">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+
+        <!-- 连续打卡天数 -->
+        <div class="bg-white rounded-xl p-4 mt-4 shadow-sm">
+            <h3 class="text-base font-bold text-gray-800 mb-3">打卡成就</h3>
+            <div class="grid grid-cols-3 gap-3 text-center">
+                <div class="bg-orange-50 rounded-lg p-3">
+                    <div class="text-2xl font-bold text-orange-600" id="totalDays">0</div>
+                    <div class="text-xs text-gray-500">累计天数</div>
+                </div>
+                <div class="bg-blue-50 rounded-lg p-3">
+                    <div class="text-2xl font-bold text-blue-600" id="totalCheckins">0</div>
+                    <div class="text-xs text-gray-500">累计打卡</div>
+                </div>
+                <div class="bg-green-50 rounded-lg p-3">
+                    <div class="text-2xl font-bold text-green-600" id="streakDays">0</div>
+                    <div class="text-xs text-gray-500">连续天数</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 打卡记录弹窗 -->
+    <div id="recordsModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[80vh] overflow-y-auto">
+            <div class="sticky top-0 bg-white p-4 border-b flex items-center justify-between">
+                <h3 class="text-lg font-bold">打卡记录</h3>
+                <button onclick="closeRecords()" class="text-gray-400"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-4" id="recordsContent">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 打卡分析弹窗 -->
+    <div id="analysisModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[80vh] overflow-y-auto">
+            <div class="sticky top-0 bg-white p-4 border-b flex items-center justify-between">
+                <h3 class="text-lg font-bold">打卡分析</h3>
+                <button onclick="closeAnalysis()" class="text-gray-400"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-4" id="analysisContent">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+    </div>
+</body>
+</html>
