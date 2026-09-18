@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>健康工具 - 糖尿病预治智能助手</title>
+    <link rel="stylesheet" href="../lib/font-awesome/css/all.min.css">
+    <script src="../lib/tailwind.min.js"></script>
+    <script src="../js/mock-data.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script>var PAGE_PREFIX = "../";</script>
+    <script src="../js/index.js"></script>
+    <link rel="stylesheet" href="css/tools.css">
+    <script src="js/food-exercise-data.js"></script>
+    <script src="js/tools.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="sticky top-0 bg-white shadow-sm z-10">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center">
+                <button onclick="Utils.goBack()" class="text-gray-600 mr-2">
+                    <i class="fas fa-chevron-left text-lg"></i>
+                </button>
+                <i class="fas fa-calculator text-purple-600 text-xl mr-2"></i>
+                <h2 class="text-lg font-bold text-gray-800">健康工具</h2>
+            </div>
+        </div>
+    </header>
+
+    <main class="pb-8 px-4 pt-4">
+        <!-- 工具选择Tab -->
+        <div class="flex bg-white rounded-xl p-1 mb-4 shadow-sm overflow-x-auto">
+            <button onclick="switchTab('bmi')" id="tab-bmi" class="tab-btn flex-1 py-2 px-3 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                <i class="fas fa-weight-hanging mr-1"></i>BMI计算
+            </button>
+            <button onclick="switchTab('bodyfat')" id="tab-bodyfat" class="tab-btn flex-1 py-2 px-3 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                <i class="fas fa-percentage mr-1"></i>体脂率
+            </button>
+            <button onclick="switchTab('bmr')" id="tab-bmr" class="tab-btn flex-1 py-2 px-3 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                <i class="fas fa-fire mr-1"></i>基础代谢
+            </button>
+            <button onclick="switchTab('tdee')" id="tab-tdee" class="tab-btn flex-1 py-2 px-3 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                <i class="fas fa-bolt mr-1"></i>热量需求
+            </button>
+            <button onclick="switchTab('food')" id="tab-food" class="tab-btn flex-1 py-2 px-3 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                <i class="fas fa-utensils mr-1"></i>饮食热量
+            </button>
+            <button onclick="switchTab('exercise')" id="tab-exercise" class="tab-btn flex-1 py-2 px-3 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                <i class="fas fa-dumbbell mr-1"></i>运动消耗
+            </button>
+            <button onclick="switchTab('glucose')" id="tab-glucose" class="tab-btn flex-1 py-2 px-3 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                <i class="fas fa-chart-line mr-1"></i>血糖记录
+            </button>
+        </div>
+
+        <!-- BMI计算器 -->
+        <div id="panel-bmi" class="tool-panel">
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h3 class="text-base font-bold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-weight-hanging text-blue-600 mr-2"></i>BMI 身体质量指数
+                </h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">身高 (cm)</label>
+                        <input type="number" id="bmi-height" placeholder="请输入身高，如170" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">体重 (kg)</label>
+                        <input type="number" id="bmi-weight" placeholder="请输入体重，如65" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button onclick="calcBMI()" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition">
+                        <i class="fas fa-calculator mr-2"></i>计算 BMI
+                    </button>
+                </div>
+            </div>
+            <div id="bmi-result" class="hidden">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h4 class="text-base font-bold text-gray-800 mb-3">计算结果</h4>
+                    <div class="text-center mb-4">
+                        <div id="bmi-value" class="text-5xl font-bold mb-1">0</div>
+                        <div id="bmi-category" class="text-lg font-semibold">--</div>
+                    </div>
+                    <!-- BMI范围条 -->
+                    <div class="mb-4">
+                        <div class="flex h-3 rounded-full overflow-hidden mb-1">
+                            <div class="bg-blue-400" style="width:18%"></div>
+                            <div class="bg-green-500" style="width:24%"></div>
+                            <div class="bg-yellow-500" style="width:24%"></div>
+                            <div class="bg-orange-500" style="width:17%"></div>
+                            <div class="bg-red-500" style="width:17%"></div>
+                        </div>
+                        <div class="flex justify-between text-xs text-gray-500">
+                            <span>偏瘦</span>
+                            <span>正常</span>
+                            <span>超重</span>
+                            <span>肥胖</span>
+                            <span>重度</span>
+                        </div>
+                    </div>
+                    <div id="bmi-advice" class="bg-blue-50 rounded-lg p-3 text-sm text-blue-700 leading-relaxed"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 体脂率计算器 -->
+        <div id="panel-bodyfat" class="tool-panel hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h3 class="text-base font-bold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-percentage text-pink-600 mr-2"></i>体脂率计算
+                </h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">性别</label>
+                        <div class="flex space-x-3">
+                            <button onclick="selectBFGender('male')" id="bf-gender-male" class="gender-btn flex-1 p-3 border-2 border-blue-600 bg-blue-50 rounded-lg text-sm font-medium">
+                                <i class="fas fa-mars mr-1"></i>男性
+                            </button>
+                            <button onclick="selectBFGender('female')" id="bf-gender-female" class="gender-btn flex-1 p-3 border-2 border-gray-200 rounded-lg text-sm font-medium hover:border-gray-300">
+                                <i class="fas fa-venus mr-1"></i>女性
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">年龄</label>
+                            <input type="number" id="bf-age" placeholder="年龄" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">身高 (cm)</label>
+                            <input type="number" id="bf-height" placeholder="身高" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">体重 (kg)</label>
+                            <input type="number" id="bf-weight" placeholder="体重" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">腰围 (cm)</label>
+                            <input type="number" id="bf-waist" placeholder="腰围" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+                        </div>
+                    </div>
+                    <button onclick="calcBodyFat()" class="w-full bg-pink-600 text-white py-3 rounded-lg font-semibold hover:bg-pink-700 transition">
+                        <i class="fas fa-calculator mr-2"></i>计算体脂率
+                    </button>
+                </div>
+            </div>
+            <div id="bf-result" class="hidden">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h4 class="text-base font-bold text-gray-800 mb-3">计算结果</h4>
+                    <div class="text-center mb-4">
+                        <div id="bf-value" class="text-5xl font-bold text-pink-600 mb-1">0%</div>
+                        <div id="bf-category" class="text-lg font-semibold">--</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="bg-gray-50 rounded-lg p-3 text-center">
+                            <div class="text-xs text-gray-500 mb-1">脂肪重量</div>
+                            <div id="bf-fat-mass" class="text-lg font-bold text-gray-800">-- kg</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-3 text-center">
+                            <div class="text-xs text-gray-500 mb-1">瘦体重</div>
+                            <div id="bf-lean-mass" class="text-lg font-bold text-gray-800">-- kg</div>
+                        </div>
+                    </div>
+                    <div id="bf-advice" class="bg-pink-50 rounded-lg p-3 text-sm text-pink-700 leading-relaxed"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 基础代谢率计算器 -->
+        <div id="panel-bmr" class="tool-panel hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h3 class="text-base font-bold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-fire text-orange-600 mr-2"></i>基础代谢率 (BMR)
+                </h3>
+                <p class="text-xs text-gray-500 mb-4">基础代谢率是指人体在清醒而又极端安静的状态下，不受肌肉活动、环境温度、食物及精神紧张等影响时的能量代谢率。</p>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">性别</label>
+                        <div class="flex space-x-3">
+                            <button onclick="selectBMRGender('male')" id="bmr-gender-male" class="gender-btn flex-1 p-3 border-2 border-orange-600 bg-orange-50 rounded-lg text-sm font-medium">
+                                <i class="fas fa-mars mr-1"></i>男性
+                            </button>
+                            <button onclick="selectBMRGender('female')" id="bmr-gender-female" class="gender-btn flex-1 p-3 border-2 border-gray-200 rounded-lg text-sm font-medium hover:border-gray-300">
+                                <i class="fas fa-venus mr-1"></i>女性
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">年龄</label>
+                            <input type="number" id="bmr-age" placeholder="年龄" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">身高</label>
+                            <input type="number" id="bmr-height" placeholder="cm" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">体重</label>
+                            <input type="number" id="bmr-weight" placeholder="kg" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        </div>
+                    </div>
+                    <button onclick="calcBMR()" class="w-full bg-orange-600 text-white py-3 rounded-lg font-semibold hover:bg-orange-700 transition">
+                        <i class="fas fa-calculator mr-2"></i>计算基础代谢
+                    </button>
+                </div>
+            </div>
+            <div id="bmr-result" class="hidden">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h4 class="text-base font-bold text-gray-800 mb-3">计算结果</h4>
+                    <div class="text-center mb-4">
+                        <div id="bmr-value" class="text-5xl font-bold text-orange-600 mb-1">0</div>
+                        <div class="text-sm text-gray-500">千卡 / 天 (kcal/day)</div>
+                    </div>
+                    <div class="bg-orange-50 rounded-lg p-3 text-sm text-orange-700 leading-relaxed">
+                        <p class="mb-2"><strong>说明：</strong>这是你在完全休息状态下，身体维持基本生命活动所需的最低热量。</p>
+                        <p>你的每日总热量消耗 = 基础代谢 × 活动系数。想知道每日需要多少热量？切换到「热量需求」标签计算。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 每日热量需求计算器 -->
+        <div id="panel-tdee" class="tool-panel hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h3 class="text-base font-bold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-bolt text-green-600 mr-2"></i>每日热量需求 (TDEE)
+                </h3>
+                <p class="text-xs text-gray-500 mb-4">根据你的基础代谢和日常活动水平，计算每日总能量消耗，帮助你制定饮食计划。</p>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">性别</label>
+                        <div class="flex space-x-3">
+                            <button onclick="selectTDEEGender('male')" id="tdee-gender-male" class="gender-btn flex-1 p-3 border-2 border-green-600 bg-green-50 rounded-lg text-sm font-medium">
+                                <i class="fas fa-mars mr-1"></i>男性
+                            </button>
+                            <button onclick="selectTDEEGender('female')" id="tdee-gender-female" class="gender-btn flex-1 p-3 border-2 border-gray-200 rounded-lg text-sm font-medium hover:border-gray-300">
+                                <i class="fas fa-venus mr-1"></i>女性
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">年龄</label>
+                            <input type="number" id="tdee-age" placeholder="年龄" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">身高</label>
+                            <input type="number" id="tdee-height" placeholder="cm" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">体重</label>
+                            <input type="number" id="tdee-weight" placeholder="kg" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-2">日常活动水平</label>
+                        <div class="space-y-2">
+                            <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 activity-option" data-value="1.2">
+                                <input type="radio" name="activity" value="1.2" class="mr-3" checked>
+                                <div>
+                                    <div class="text-sm font-medium text-gray-800">久坐不动</div>
+                                    <div class="text-xs text-gray-500">办公室工作，很少或不运动</div>
+                                </div>
+                            </label>
+                            <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 activity-option" data-value="1.375">
+                                <input type="radio" name="activity" value="1.375" class="mr-3">
+                                <div>
+                                    <div class="text-sm font-medium text-gray-800">轻度活动</div>
+                                    <div class="text-xs text-gray-500">每周运动1-3次</div>
+                                </div>
+                            </label>
+                            <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 activity-option" data-value="1.55">
+                                <input type="radio" name="activity" value="1.55" class="mr-3">
+                                <div>
+                                    <div class="text-sm font-medium text-gray-800">中度活动</div>
+                                    <div class="text-xs text-gray-500">每周运动3-5次</div>
+                                </div>
+                            </label>
+                            <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 activity-option" data-value="1.725">
+                                <input type="radio" name="activity" value="1.725" class="mr-3">
+                                <div>
+                                    <div class="text-sm font-medium text-gray-800">重度活动</div>
+                                    <div class="text-xs text-gray-500">每周运动6-7次</div>
+                                </div>
+                            </label>
+                            <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 activity-option" data-value="1.9">
+                                <input type="radio" name="activity" value="1.9" class="mr-3">
+                                <div>
+                                    <div class="text-sm font-medium text-gray-800">极重度活动</div>
+                                    <div class="text-xs text-gray-500">体力劳动或每天高强度训练</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    <button onclick="calcTDEE()" class="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition">
+                        <i class="fas fa-calculator mr-2"></i>计算每日热量需求
+                    </button>
+                </div>
+            </div>
+            <div id="tdee-result" class="hidden">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h4 class="text-base font-bold text-gray-800 mb-3">计算结果</h4>
+                    <div class="text-center mb-4">
+                        <div id="tdee-value" class="text-5xl font-bold text-green-600 mb-1">0</div>
+                        <div class="text-sm text-gray-500">千卡 / 天 (kcal/day)</div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 mb-4">
+                        <div class="bg-red-50 rounded-lg p-2 text-center">
+                            <div class="text-xs text-red-600 mb-1">减脂</div>
+                            <div id="tdee-cut" class="text-base font-bold text-red-600">--</div>
+                        </div>
+                        <div class="bg-green-50 rounded-lg p-2 text-center">
+                            <div class="text-xs text-green-600 mb-1">维持</div>
+                            <div id="tdee-maintain" class="text-base font-bold text-green-600">--</div>
+                        </div>
+                        <div class="bg-blue-50 rounded-lg p-2 text-center">
+                            <div class="text-xs text-blue-600 mb-1">增肌</div>
+                            <div id="tdee-bulk" class="text-base font-bold text-blue-600">--</div>
+                        </div>
+                    </div>
+                    <div id="tdee-advice" class="bg-green-50 rounded-lg p-3 text-sm text-green-700 leading-relaxed"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 饮食热量查询 -->
+        <div id="panel-food" class="tool-panel hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h3 class="text-base font-bold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-utensils text-green-600 mr-2"></i>饮食热量查询
+                </h3>
+                <div class="mb-4">
+                    <div class="relative">
+                        <input type="text" id="food-search" placeholder="搜索食物，如：苹果、米饭、鸡胸肉..." class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" oninput="searchFood()">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 mb-4" id="food-categories">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm text-gray-600 mb-1">食用量 (克)</label>
+                    <input type="number" id="food-amount" value="100" min="1" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                </div>
+            </div>
+            <div id="food-list" class="space-y-2">
+            </div>
+            <div id="food-detail" class="hidden">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h4 class="text-base font-bold text-gray-800 mb-3" id="food-detail-name">--</h4>
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="bg-green-50 rounded-lg p-3 text-center">
+                            <div class="text-2xl font-bold text-green-600" id="food-detail-calories">0</div>
+                            <div class="text-xs text-gray-500">千卡 (kcal)</div>
+                        </div>
+                        <div class="bg-blue-50 rounded-lg p-3 text-center">
+                            <div class="text-2xl font-bold text-blue-600" id="food-detail-amount">100g</div>
+                            <div class="text-xs text-gray-500">食用量</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 mb-4">
+                        <div class="bg-gray-50 rounded-lg p-2 text-center">
+                            <div class="text-lg font-bold text-gray-800" id="food-detail-protein">0g</div>
+                            <div class="text-xs text-gray-500">蛋白质</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-2 text-center">
+                            <div class="text-lg font-bold text-gray-800" id="food-detail-fat">0g</div>
+                            <div class="text-xs text-gray-500">脂肪</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-2 text-center">
+                            <div class="text-lg font-bold text-gray-800" id="food-detail-carbs">0g</div>
+                            <div class="text-xs text-gray-500">碳水</div>
+                        </div>
+                    </div>
+                    <div class="bg-yellow-50 rounded-lg p-3 text-sm text-yellow-700">
+                        <i class="fas fa-info-circle mr-1"></i>糖尿病患者建议选择低GI、低热量、高纤维的食物，控制总热量摄入。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 运动消耗计算器 -->
+        <div id="panel-exercise" class="tool-panel hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h3 class="text-base font-bold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-dumbbell text-orange-600 mr-2"></i>运动消耗计算器
+                </h3>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">体重 (kg)</label>
+                        <input type="number" id="exercise-weight" placeholder="体重" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">运动时间 (分钟)</label>
+                        <input type="number" id="exercise-duration" value="30" min="1" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <div class="relative">
+                        <input type="text" id="exercise-search" placeholder="搜索运动，如：跑步、游泳、瑜伽..." class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500" oninput="searchExercise()">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 mb-4" id="exercise-categories">
+                </div>
+            </div>
+            <div id="exercise-list" class="space-y-2">
+            </div>
+            <div id="exercise-result" class="hidden">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h4 class="text-base font-bold text-gray-800 mb-3" id="exercise-result-name">--</h4>
+                    <div class="text-center mb-4">
+                        <div class="text-5xl font-bold text-orange-600 mb-1" id="exercise-result-calories">0</div>
+                        <div class="text-sm text-gray-500">千卡 (kcal)</div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 mb-4">
+                        <div class="bg-gray-50 rounded-lg p-2 text-center">
+                            <div class="text-lg font-bold text-gray-800" id="exercise-result-weight">--kg</div>
+                            <div class="text-xs text-gray-500">体重</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-2 text-center">
+                            <div class="text-lg font-bold text-gray-800" id="exercise-result-duration">--分钟</div>
+                            <div class="text-xs text-gray-500">时长</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-2 text-center">
+                            <div class="text-lg font-bold text-gray-800" id="exercise-result-met">--</div>
+                            <div class="text-xs text-gray-500">MET值</div>
+                        </div>
+                    </div>
+                    <div class="bg-blue-50 rounded-lg p-3 text-sm text-blue-700">
+                        <i class="fas fa-info-circle mr-1"></i>消耗热量 = 体重(kg) × MET值 × 时间(小时)。糖尿病患者建议每周至少150分钟中等强度有氧运动。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 血糖记录与趋势分析 -->
+        <div id="panel-glucose" class="tool-panel hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h3 class="text-base font-bold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-chart-line text-red-600 mr-2"></i>血糖记录与趋势分析
+                </h3>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">日期</label>
+                        <input type="date" id="glucose-date" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">时间</label>
+                        <input type="time" id="glucose-time" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">血糖值 (mmol/L)</label>
+                        <input type="number" id="glucose-value" step="0.1" placeholder="如：6.5" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">测量类型</label>
+                        <select id="glucose-type" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500">
+                            <option value="空腹">空腹</option>
+                            <option value="餐前">餐前</option>
+                            <option value="餐后2小时">餐后2小时</option>
+                            <option value="睡前">睡前</option>
+                            <option value="随机">随机</option>
+                        </select>
+                    </div>
+                </div>
+                <button onclick="addGlucoseRecord()" class="w-full bg-red-600 text-white py-3 rounded-lg font-semibold hover:bg-red-700 transition">
+                    <i class="fas fa-plus mr-2"></i>添加记录
+                </button>
+            </div>
+
+            <!-- 血糖统计 -->
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h4 class="text-base font-bold text-gray-800 mb-3">血糖统计（最近7天）</h4>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-blue-50 rounded-lg p-3 text-center">
+                        <div class="text-2xl font-bold text-blue-600" id="glucose-avg">--</div>
+                        <div class="text-xs text-gray-500">平均值</div>
+                    </div>
+                    <div class="bg-green-50 rounded-lg p-3 text-center">
+                        <div class="text-2xl font-bold text-green-600" id="glucose-min">--</div>
+                        <div class="text-xs text-gray-500">最低值</div>
+                    </div>
+                    <div class="bg-red-50 rounded-lg p-3 text-center">
+                        <div class="text-2xl font-bold text-red-600" id="glucose-max">--</div>
+                        <div class="text-xs text-gray-500">最高值</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 趋势图 -->
+            <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+                <h4 class="text-base font-bold text-gray-800 mb-3">血糖趋势图</h4>
+                <div id="glucose-chart" class="w-full" style="height: 200px;">
+                    <canvas id="glucoseCanvas"></canvas>
+                </div>
+                <div id="glucose-no-data" class="text-center py-8 text-gray-400">
+                    <i class="fas fa-chart-line text-4xl mb-2"></i>
+                    <p class="text-sm">暂无血糖记录，添加记录后查看趋势</p>
+                </div>
+            </div>
+
+            <!-- 记录列表 -->
+            <div class="bg-white rounded-xl p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h4 class="text-base font-bold text-gray-800">历史记录</h4>
+                    <button onclick="clearGlucoseRecords()" class="text-xs text-red-500 hover:text-red-600">
+                        <i class="fas fa-trash mr-1"></i>清空
+                    </button>
+                </div>
+                <div id="glucose-list" class="space-y-2">
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
