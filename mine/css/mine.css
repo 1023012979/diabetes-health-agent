@@ -1,0 +1,12 @@
+/* 个人中心页样式 */
+body {
+    font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+}
+
+.menu-item {
+    transition: background-color 0.2s;
+}
+
+.menu-item:active {
+    background-color: #f9fafb;
+}
