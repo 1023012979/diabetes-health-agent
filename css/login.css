@@ -1,0 +1,8 @@
+/* 登录注册页样式 */
+body {
+    font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+}
+
+input:focus {
+    outline: none;
+}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>糖尿病预治智能助手</title>
+    <link rel="stylesheet" href="lib/font-awesome/css/all.min.css">
+    <script src="lib/tailwind.min.js"></script>
+    <link rel="stylesheet" href="css/index.css">
+    <script src="js/mock-data.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/index.js"></script>
+</head>
+<body>
+    <div id="iframe-container">
+        <iframe src="main/main.html" title="主内容" id="mainFrame"></iframe>
+    </div>
+    <!-- 底部导航栏 -->
+    <div class="tab-bar">
+        <div class="flex justify-around h-full items-center">
+            <a href="#" class="flex flex-col items-center text-primary active" data-target="main/main.html">
+                <i class="fas fa-home text-xl mb-1"></i>
+                <span class="text-xs">首页</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-500" data-target="scheme/scheme.html">
+                <i class="fas fa-clipboard-list text-xl mb-1"></i>
+                <span class="text-xs">方案定制</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-500" data-target="lifeadvice/lifeadvice.html">
+                <i class="fas fa-heartbeat text-xl mb-1"></i>
+                <span class="text-xs">生活打卡</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-500" data-target="ai/aiStart.html">
+                <i class="fas fa-robot text-xl mb-1"></i>
+                <span class="text-xs">AI助手</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-500" data-target="mine/mine.html">
+                <i class="fas fa-user text-xl mb-1"></i>
+                <span class="text-xs">个人中心</span>
+            </a>
+        </div>
+    </div>
+</body>
+</html>

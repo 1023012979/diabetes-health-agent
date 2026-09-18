@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 糖尿病预治智能助手</title>
+    <link rel="stylesheet" href="../lib/font-awesome/css/all.min.css">
+    <script src="../lib/tailwind.min.js"></script>
+    <script src="../js/mock-data.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script>var PAGE_PREFIX = "../";</script>
+    <script src="../js/index.js"></script>
+    <link rel="stylesheet" href="css/mine.css">
+    <script src="js/mine.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 用户信息头部 -->
+    <div class="bg-gradient-to-br from-blue-600 to-blue-800 pt-8 pb-16 px-4">
+        <div class="flex items-center">
+            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mr-4 shadow-lg">
+                <i class="fas fa-user text-3xl text-blue-600"></i>
+            </div>
+            <div class="flex-1">
+                <h2 class="text-xl font-bold text-white" id="username">未登录</h2>
+                <p class="text-sm text-blue-200" id="userRole">点击登录/注册</p>
+            </div>
+            <button onclick="goToLogin()" id="loginBtn" class="bg-white text-blue-600 px-4 py-2 rounded-full text-sm font-semibold hover:bg-blue-50 transition">
+                登录
+            </button>
+        </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="px-4 -mt-8 mb-4">
+        <div class="bg-white rounded-xl shadow-md p-4 grid grid-cols-3 gap-2 text-center">
+            <div>
+                <div class="text-xl font-bold text-blue-600" id="statDays">0</div>
+                <div class="text-xs text-gray-500">打卡天数</div>
+            </div>
+            <div class="border-x border-gray-100">
+                <div class="text-xl font-bold text-green-600" id="statCheckins">0</div>
+                <div class="text-xs text-gray-500">打卡次数</div>
+            </div>
+            <div>
+                <div class="text-xl font-bold text-orange-600" id="statArticles">3</div>
+                <div class="text-xs text-gray-500">科普文章</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 功能菜单 -->
+    <div class="px-4 mb-4">
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="menu-item flex items-center p-4 border-b border-gray-50 hover:bg-gray-50 cursor-pointer" onclick="goToUserInfo()">
+                <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                    <i class="fas fa-id-card text-blue-600"></i>
+                </div>
+                <span class="flex-1 text-sm text-gray-800">个人信息</span>
+                <i class="fas fa-chevron-right text-gray-400 text-xs"></i>
+            </div>
+            <div class="menu-item flex items-center p-4 border-b border-gray-50 hover:bg-gray-50 cursor-pointer" onclick="goToScheme()">
+                <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center mr-3">
+                    <i class="fas fa-clipboard-list text-green-600"></i>
+                </div>
+                <span class="flex-1 text-sm text-gray-800">我的方案</span>
+                <i class="fas fa-chevron-right text-gray-400 text-xs"></i>
+            </div>
+            <div class="menu-item flex items-center p-4 border-b border-gray-50 hover:bg-gray-50 cursor-pointer" onclick="goToCheckin()">
+                <div class="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center mr-3">
+                    <i class="fas fa-calendar-check text-orange-600"></i>
+                </div>
+                <span class="flex-1 text-sm text-gray-800">打卡记录</span>
+                <i class="fas fa-chevron-right text-gray-400 text-xs"></i>
+            </div>
+            <div class="menu-item flex items-center p-4 border-b border-gray-50 hover:bg-gray-50 cursor-pointer" onclick="goToAI()">
+                <div class="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center mr-3">
+                    <i class="fas fa-robot text-purple-600"></i>
+                </div>
+                <span class="flex-1 text-sm text-gray-800">AI咨询记录</span>
+                <i class="fas fa-chevron-right text-gray-400 text-xs"></i>
+            </div>
+            <div class="menu-item flex items-center p-4 hover:bg-gray-50 cursor-pointer" onclick="showHelp()">
+                <div class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center mr-3">
+                    <i class="fas fa-question-circle text-gray-600"></i>
+                </div>
+                <span class="flex-1 text-sm text-gray-800">帮助中心</span>
+                <i class="fas fa-chevron-right text-gray-400 text-xs"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- 管理员入口（仅admin可见） -->
+    <div class="px-4 mb-4 hidden" id="adminSection">
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="menu-item flex items-center p-4 hover:bg-gray-50 cursor-pointer" onclick="showAdminPanel()">
+                <div class="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mr-3">
+                    <i class="fas fa-cogs text-red-600"></i>
+                </div>
+                <span class="flex-1 text-sm text-gray-800">AI智能管理平台</span>
+                <i class="fas fa-chevron-right text-gray-400 text-xs"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- 退出登录按钮 -->
+    <div class="px-4 mb-8 hidden" id="logoutSection">
+        <button onclick="logout()" class="w-full bg-white text-red-500 py-3 rounded-xl shadow-sm text-sm font-semibold hover:bg-red-50 transition">
+            <i class="fas fa-sign-out-alt mr-2"></i>退出登录
+        </button>
+    </div>
+
+    <!-- 帮助弹窗 -->
+    <div id="helpModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="bg-white rounded-xl p-6 mx-8 max-w-sm w-full">
+            <h3 class="text-lg font-bold text-gray-800 mb-4">帮助中心</h3>
+            <div class="space-y-3 text-sm text-gray-600">
+                <p><strong>Q: 如何使用AI助手？</strong><br>A: 点击底部"AI助手"，输入您的问题即可获得专业解答。</p>
+                <p><strong>Q: 如何生成个性化方案？</strong><br>A: 点击"方案定制"，填写健康信息后点击生成方案。</p>
+                <p><strong>Q: 打卡数据保存在哪里？</strong><br>A: 所有数据保存在您的设备本地，保护您的隐私安全。</p>
+                <p><strong>Q: 忘记密码怎么办？</strong><br>A: 演示账号：user/user123，admin/admin123。</p>
+            </div>
+            <button onclick="closeHelp()" class="w-full mt-4 bg-blue-600 text-white py-2 rounded-lg text-sm">我知道了</button>
+        </div>
+    </div>
+</body>
+</html>

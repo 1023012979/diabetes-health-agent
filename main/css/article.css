@@ -1,0 +1,28 @@
+/* 文章详情页样式 */
+body {
+    font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+}
+
+.article-body p {
+    margin-bottom: 16px;
+    line-height: 1.8;
+}
+
+.article-body h1,
+.article-body h2,
+.article-body h3 {
+    font-weight: bold;
+    margin: 20px 0 12px;
+    color: #1f2937;
+}
+
+.article-body ul,
+.article-body ol {
+    margin: 12px 0;
+    padding-left: 24px;
+}
+
+.article-body li {
+    margin-bottom: 8px;
+    line-height: 1.7;
+}
