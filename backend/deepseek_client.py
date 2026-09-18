@@ -10,10 +10,11 @@ import os
 import random
 
 # ===== LLM 提供商配置 =====
-# ollama: 本地Ollama模型（默认，免费，需要先安装Ollama并拉取模型）
+# ollama: 本地Ollama模型（免费，需要先安装Ollama并拉取模型）
 # deepseek: DeepSeek在线API（需要API Key）
+# dify: Dify平台API（需要Dify实例和API Key）
 # mock: 本地模拟回复（不需要任何外部服务）
-LLM_PROVIDER = os.environ.get('LLM_PROVIDER', 'ollama')
+LLM_PROVIDER = os.environ.get('LLM_PROVIDER', 'mock')
 
 # Ollama 配置（本地）
 OLLAMA_API_BASE = os.environ.get('OLLAMA_API_BASE', 'http://localhost:11434/v1')
@@ -23,6 +24,11 @@ OLLAMA_MODEL = os.environ.get('OLLAMA_MODEL', 'qwen2.5:7b')
 DEEPSEEK_API_KEY = os.environ.get('DEEPSEEK_API_KEY', '')
 DEEPSEEK_API_BASE = os.environ.get('DEEPSEEK_API_BASE', 'https://api.deepseek.com/v1')
 DEEPSEEK_MODEL = os.environ.get('DEEPSEEK_MODEL', 'deepseek-chat')
+
+# Dify 配置（需要Dify实例）
+DIFY_API_KEY = os.environ.get('DIFY_API_KEY', '')
+DIFY_API_BASE = os.environ.get('DIFY_API_BASE', 'http://localhost/v1')
+DIFY_USER_ID = os.environ.get('DIFY_USER_ID', 'diabetes-assistant-user')
 
 # 系统提示词
 SYSTEM_PROMPTS = {
@@ -60,6 +66,8 @@ def _call_llm(messages, temperature=0.7, max_tokens=2000):
         return _call_ollama(messages, temperature, max_tokens)
     elif LLM_PROVIDER == 'deepseek':
         return _call_deepseek(messages, temperature, max_tokens)
+    elif LLM_PROVIDER == 'dify':
+        return _call_dify(messages, temperature, max_tokens)
     else:
         return None  # mock模式
 
@@ -114,6 +122,42 @@ def _call_deepseek(messages, temperature=0.7, max_tokens=2000):
         return data['choices'][0]['message']['content']
     except Exception as e:
         print(f'DeepSeek API 调用失败: {e}')
+        return None
+
+
+def _call_dify(messages, temperature=0.7, max_tokens=2000):
+    """调用 Dify 平台 API"""
+    if not DIFY_API_KEY:
+        print('Dify API Key 未配置，请设置环境变量 DIFY_API_KEY')
+        return None
+    try:
+        # 提取最后一条用户消息
+        user_query = ''
+        for msg in reversed(messages):
+            if msg['role'] == 'user':
+                user_query = msg['content']
+                break
+
+        response = requests.post(
+            f'{DIFY_API_BASE}/chat-messages',
+            headers={
+                'Authorization': f'Bearer {DIFY_API_KEY}',
+                'Content-Type': 'application/json'
+            },
+            json={
+                'inputs': {},
+                'query': user_query,
+                'response_mode': 'blocking',
+                'conversation_id': '',
+                'user': DIFY_USER_ID
+            },
+            timeout=60
+        )
+        response.raise_for_status()
+        data = response.json()
+        return data.get('answer', '')
+    except Exception as e:
+        print(f'Dify API 调用失败: {e}')
         return None
 
 

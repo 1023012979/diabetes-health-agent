@@ -19,7 +19,7 @@ class Config:
     DB_PATH = os.path.join(os.path.dirname(__file__), os.environ.get('DB_NAME', 'diabetes.db'))
 
     # ===== LLM 配置 =====
-    LLM_PROVIDER = os.environ.get('LLM_PROVIDER', 'mock')  # ollama / deepseek / mock
+    LLM_PROVIDER = os.environ.get('LLM_PROVIDER', 'mock')  # ollama / deepseek / dify / mock
 
     # Ollama 配置
     OLLAMA_API_BASE = os.environ.get('OLLAMA_API_BASE', 'http://localhost:11434/v1')
@@ -29,6 +29,11 @@ class Config:
     DEEPSEEK_API_KEY = os.environ.get('DEEPSEEK_API_KEY', '')
     DEEPSEEK_API_BASE = os.environ.get('DEEPSEEK_API_BASE', 'https://api.deepseek.com/v1')
     DEEPSEEK_MODEL = os.environ.get('DEEPSEEK_MODEL', 'deepseek-chat')
+
+    # Dify 配置
+    DIFY_API_KEY = os.environ.get('DIFY_API_KEY', '')
+    DIFY_API_BASE = os.environ.get('DIFY_API_BASE', 'http://localhost/v1')
+    DIFY_USER_ID = os.environ.get('DIFY_USER_ID', 'diabetes-assistant-user')
 
     # ===== 安全配置 =====
     # 密码加密盐值，生产环境请修改为随机字符串
