@@ -1,0 +1,84 @@
+/* 健康工具页面样式 */
+
+/* Tab按钮样式 */
+.tab-btn {
+    color: #6B7280;
+    background: transparent;
+    transition: all 0.2s;
+}
+
+.tab-btn.active {
+    background: #4F46E5;
+    color: white;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+}
+
+/* 性别选择按钮 */
+.gender-btn {
+    transition: all 0.2s;
+}
+
+.gender-btn.selected-male {
+    border-color: #3B82F6 !important;
+    background-color: #EFF6FF !important;
+    color: #3B82F6;
+}
+
+.gender-btn.selected-female {
+    border-color: #EC4899 !important;
+    background-color: #FDF2F8 !important;
+    color: #EC4899;
+}
+
+/* 活动水平选择 */
+.activity-option {
+    transition: all 0.2s;
+}
+
+.activity-option:has(input:checked) {
+    border-color: #10B981;
+    background-color: #ECFDF5;
+}
+
+/* 结果动画 */
+#bmi-result,
+#bf-result,
+#bmr-result,
+#tdee-result {
+    animation: fadeInUp 0.4s ease-out;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 数字动画 */
+#bmi-value,
+#bf-value,
+#bmr-value,
+#tdee-value {
+    transition: color 0.3s;
+}
+
+/* 输入框聚焦效果 */
+input:focus {
+    border-color: #4F46E5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+}
+
+/* 滚动条美化 */
+.overflow-x-auto::-webkit-scrollbar {
+    height: 4px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb {
+    background: #D1D5DB;
+    border-radius: 2px;
+}
