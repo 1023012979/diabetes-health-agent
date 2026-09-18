@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评估结果 - 糖尿病预治智能助手</title>
+    <link rel="stylesheet" href="../lib/font-awesome/css/all.min.css">
+    <script src="../lib/tailwind.min.js"></script>
+    <script src="../js/mock-data.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script>var PAGE_PREFIX = "../";</script>
+    <script src="../js/index.js"></script>
+    <link rel="stylesheet" href="css/userinfo.css">
+    <script src="js/assessment.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="sticky top-0 bg-white shadow-sm z-10">
+        <div class="flex items-center justify-between px-4 py-3">
+            <button onclick="Utils.goBack()" class="text-gray-600">
+                <i class="fas fa-chevron-left text-lg"></i>
+            </button>
+            <h2 class="text-lg font-bold text-gray-800">风险评估结果</h2>
+            <div class="w-6"></div>
+        </div>
+    </header>
+
+    <main class="p-4 pb-24" id="assessmentContent">
+        <!-- 动态生成 -->
+    </main>
+
+    <!-- 底部按钮 -->
+    <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 space-y-3">
+        <button onclick="goToScheme()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition flex items-center justify-center">
+            <i class="fas fa-clipboard-list mr-2"></i>获取个性化方案
+        </button>
+        <button onclick="goToHome()" class="w-full bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-200 transition">
+            返回首页
+        </button>
+    </div>
+</body>
+</html>
