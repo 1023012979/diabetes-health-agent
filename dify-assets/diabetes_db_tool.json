@@ -1,0 +1,64 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "diabetes_db_query",
+    "description": "糖尿病数据库只读查询工具（仅支持 SELECT/SHOW/DESCRIBE/EXPLAIN）",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://host.docker.internal:5000"
+    }
+  ],
+  "paths": {
+    "/api/text2sql/query": {
+      "post": {
+        "summary": "执行只读 SQL 查询并返回结果",
+        "operationId": "text2sqlQuery",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sql": {
+                    "type": "string",
+                    "description": "只读 SQL 语句，仅允许 SELECT / SHOW / DESCRIBE / EXPLAIN 开头"
+                  }
+                },
+                "required": ["sql"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "columns": { "type": "array", "items": { "type": "string" } },
+                        "rows": { "type": "array" },
+                        "count": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SQL 非法或执行失败"
+          }
+        }
+      }
+    }
+  }
+}

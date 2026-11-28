@@ -17,9 +17,8 @@ window.onload = function () {
             link.classList.add('active', 'text-primary');
             link.classList.remove('text-gray-500');
 
-            // 加载对应页面
             const targetPage = link.getAttribute('data-target');
-            document.querySelector('iframe').src = targetPage;
+            document.querySelector('iframe').src = window.BASE_URL + targetPage;
         });
     });
 };
@@ -82,31 +81,10 @@ const Utils = {
 
     // 跳转到页面（在iframe中）
     navigateTo(url) {
+        // url 是相对于根目录的路径，如 'main/main.html'
+        // iframe里的页面直接自己跳转，用PAGE_PREFIX拼相对路径
         const prefix = window.PAGE_PREFIX || '';
-        try {
-            if (window.top !== window.self) {
-                // 在iframe中，先尝试设置iframe.src（路径相对于根目录index.html）
-                try {
-                    const iframe = window.top.document.getElementById('mainFrame') || window.top.document.querySelector('iframe');
-                    if (iframe) {
-                        iframe.src = url;
-                        return;
-                    }
-                } catch (e) {
-                    // 跨域或访问失败，降级到整个页面跳转
-                    console.warn('iframe访问失败，降级到页面跳转:', e);
-                }
-                // 整个页面跳转，需要计算正确路径
-                window.top.location.href = prefix + url;
-            } else {
-                // 直接打开页面，使用页面定义的前缀
-                window.location.href = prefix + url;
-            }
-        } catch (e) {
-            console.error('导航失败:', e);
-            // 最终降级，确保路径正确
-            window.location.href = prefix + url;
-        }
+        window.location.href = prefix + url;
     },
 
     // 跳转到登录页

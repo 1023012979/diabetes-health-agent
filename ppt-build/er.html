@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>数据库结构 ER 图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #fff; padding: 30px; }
+  .wrap { width: 1540px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 26px; color: #0f172a; margin-bottom: 6px; }
+  .sub { text-align: center; font-size: 14px; color: #64748b; margin-bottom: 24px; }
+  .canvas { position: relative; height: 780px; }
+  table.er { border-collapse: collapse; font-size: 12.5px; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.08); position: absolute; }
+  table.er caption { background: #0e7490; color: #fff; font-weight: 700; padding: 8px 12px; font-size: 14px; text-align: left; }
+  table.er th, table.er td { padding: 5px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  table.er th { background: #f1f5f9; color: #334155; font-weight: 600; width: 110px; }
+  table.er td { color: #0f172a; width: 170px; font-family: Consolas, monospace; font-size: 11.5px; }
+  .pk { color: #b45309; font-weight: 700; }
+  .fk { color: #059669; font-weight: 600; }
+  .card { position: absolute; padding: 10px 14px; border-radius: 8px; font-size: 12px; color: #475569; background: #f8fafc; border: 1px dashed #94a3b8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>数据库结构 · E-R 关系图</h1>
+  <div class="sub">MySQL 8 · 共 5 张表 · 全部通过 username 字段关联（一对多）</div>
+
+  <div class="canvas">
+    <!-- users 主表 左上 -->
+    <table class="er" style="left:40px; top:20px; width:300px;">
+      <caption>users · 用户表</caption>
+      <tr><th class="pk">PK</th><td>id INT</td></tr>
+      <tr><th>字段</th><td>username VARCHAR(64) UNIQUE</td></tr>
+      <tr><th>字段</th><td>password VARCHAR(64)（SHA256+盐）</td></tr>
+      <tr><th>字段</th><td>role VARCHAR(20)  user / admin</td></tr>
+      <tr><th>字段</th><td>created_at DATETIME</td></tr>
+    </table>
+
+    <!-- health_profiles 右上 -->
+    <table class="er" style="left:1180px; top:20px; width:320px;">
+      <caption>health_profiles · 健康档案表</caption>
+      <tr><th class="pk">PK</th><td>id INT</td></tr>
+      <tr><th class="fk">FK</th><td>username VARCHAR(64)</td></tr>
+      <tr><th>字段</th><td>age · gender · height · weight</td></tr>
+      <tr><th>字段</th><td>waistline · systolic_pressure</td></tr>
+      <tr><th>字段</th><td>family_history · has_diabetes · diabetes_type</td></tr>
+      <tr><th>字段</th><td>bmi · assessment_score · risk_level</td></tr>
+      <tr><th>字段</th><td>risk_desc · advice · updated_at</td></tr>
+    </table>
+
+    <!-- checkins 中左 -->
+    <table class="er" style="left:40px; top:320px; width:300px;">
+      <caption>checkins · 打卡记录表</caption>
+      <tr><th class="pk">PK</th><td>id INT</td></tr>
+      <tr><th class="fk">FK</th><td>username VARCHAR(64)</td></tr>
+      <tr><th>字段</th><td>date VARCHAR(20)（YYYY-MM-DD）</td></tr>
+      <tr><th>字段</th><td>type VARCHAR(20)（饮食/运动/血糖/用药/睡眠/饮水）</td></tr>
+      <tr><th>字段</th><td>status INT（1=已打卡）</td></tr>
+      <tr><th>字段</th><td>created_at DATETIME</td></tr>
+    </table>
+
+    <!-- plans 中右 -->
+    <table class="er" style="left:1180px; top:320px; width:320px;">
+      <caption>plans · 个性化方案表</caption>
+      <tr><th class="pk">PK</th><td>id INT</td></tr>
+      <tr><th class="fk">FK</th><td>username VARCHAR(64)</td></tr>
+      <tr><th>字段</th><td>plan_type VARCHAR(20)（daily 每日方案）</td></tr>
+      <tr><th>字段</th><td>content TEXT（LLM 生成的三餐+运动）</td></tr>
+      <tr><th>字段</th><td>created_at DATETIME</td></tr>
+    </table>
+
+    <!-- chat_records 底部居中 -->
+    <table class="er" style="left:560px; top:560px; width:420px;">
+      <caption>chat_records · 对话记录表</caption>
+      <tr><th class="pk">PK</th><td>id INT</td></tr>
+      <tr><th class="fk">FK</th><td>username VARCHAR(64)</td></tr>
+      <tr><th>字段</th><td>role VARCHAR(20)（user / assistant）</td></tr>
+      <tr><th>字段</th><td>content TEXT</td></tr>
+      <tr><th>字段</th><td>chat_type VARCHAR(20)（ai 智能助手 / doctor 医师咨询）</td></tr>
+      <tr><th>字段</th><td>created_at DATETIME</td></tr>
+    </table>
+
+    <!-- 关系连线（SVG） -->
+    <svg style="position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;" viewBox="0 0 1540 780">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#059669"/>
+        </marker>
+      </defs>
+      <!-- users → health_profiles -->
+      <path d="M 340 100 C 700 100, 900 100, 1180 100" stroke="#059669" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+      <!-- users → checkins -->
+      <path d="M 190 200 L 190 320" stroke="#059669" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+      <!-- users → plans (绕) -->
+      <path d="M 340 130 C 800 200, 1000 380, 1180 380" stroke="#059669" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+      <!-- users → chat_records -->
+      <path d="M 200 200 C 400 400, 500 560, 560 620" stroke="#059669" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+
+      <text x="760" y="92" font-size="13" fill="#059669" font-weight="600">1 : N  一个用户 → 一份健康档案</text>
+      <text x="200" y="270" font-size="13" fill="#059669" font-weight="600">1 : N</text>
+      <text x="700" y="280" font-size="13" fill="#059669" font-weight="600">1 : N  一个用户 → 多份方案</text>
+      <text x="330" y="500" font-size="13" fill="#059669" font-weight="600">1 : N  一个用户 → 多轮对话</text>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

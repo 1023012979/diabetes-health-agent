@@ -4,6 +4,11 @@
 """
 import os
 
+# 加载项目根目录 / backend 目录下的 .env 文件（若存在）
+from dotenv import load_dotenv
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env'))
+load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
+
 
 class Config:
     """应用配置"""
@@ -15,8 +20,13 @@ class Config:
     HOST = os.environ.get('HOST', '0.0.0.0')
     PORT = int(os.environ.get('PORT', 5000))
 
-    # ===== 数据库配置 =====
-    DB_PATH = os.path.join(os.path.dirname(__file__), os.environ.get('DB_NAME', 'diabetes.db'))
+    # ===== 数据库配置（MySQL） =====
+    MYSQL_HOST = os.environ.get('MYSQL_HOST', '127.0.0.1')
+    MYSQL_PORT = int(os.environ.get('MYSQL_PORT', 3306))
+    MYSQL_USER = os.environ.get('MYSQL_USER', 'root')
+    MYSQL_PASSWORD = os.environ.get('MYSQL_PASSWORD', '')
+    MYSQL_DB = os.environ.get('MYSQL_DB', 'diabetes_assistant')
+    DB_PATH = f"mysql://{MYSQL_USER}:{MYSQL_PASSWORD}@{MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DB}"
 
     # ===== LLM 配置 =====
     LLM_PROVIDER = os.environ.get('LLM_PROVIDER', 'mock')  # ollama / deepseek / dify / mock

@@ -13,6 +13,11 @@ services:
       - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:7b}
       - PASSWORD_SALT=${PASSWORD_SALT:-change_this_in_production}
       - DEBUG=${DEBUG:-false}
+      - MYSQL_HOST=${MYSQL_HOST:-host.docker.internal}
+      - MYSQL_PORT=${MYSQL_PORT:-3306}
+      - MYSQL_USER=${MYSQL_USER:-root}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-}
+      - MYSQL_DB=${MYSQL_DB:-diabetes_assistant}
     volumes:
       - ./backend/data:/app/data
     restart: unless-stopped

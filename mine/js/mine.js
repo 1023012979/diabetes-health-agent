@@ -89,5 +89,12 @@ function closeHelp() {
 
 // 显示管理面板
 function showAdminPanel() {
-    Utils.showToast('管理员功能演示中...');
+    if (!checkLogin()) return;
+    Utils.navigateTo('admin/admin.html');
+}
+
+// 跳转到数据统计看板
+function goToStats() {
+    if (!checkLogin()) return;
+    Utils.navigateTo('stats/stats.html?v=2');
 }

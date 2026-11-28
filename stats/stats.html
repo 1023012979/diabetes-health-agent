@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据统计看板 - 糖尿病预治智能助手</title>
+    <link rel="stylesheet" href="../lib/font-awesome/css/all.min.css">
+    <script src="../lib/tailwind.min.js"></script>
+    <script src="../lib/echarts/echarts.min.js"></script>
+    <script src="../js/mock-data.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script>var PAGE_PREFIX = "../";</script>
+    <script src="../js/index.js"></script>
+    <style>
+        .chart-box { width: 100%; height: 380px; }
+        @media (min-width: 768px) { .chart-box { height: 520px; } }
+        .stat-card { transition: transform .15s ease; }
+        .stat-card:hover { transform: translateY(-2px); }
+        .chart-empty {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            color: #9ca3af; font-size: .875rem; background: #fff; z-index: 5;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="sticky top-0 bg-white shadow-sm z-10">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center">
+                <button onclick="Utils.goBack()" class="text-gray-600 mr-2">
+                    <i class="fas fa-chevron-left text-lg"></i>
+                </button>
+                <i class="fas fa-chart-pie text-green-600 text-xl mr-2"></i>
+                <h2 class="text-lg font-bold text-gray-800">数据统计看板</h2>
+            </div>
+            <div class="flex space-x-3">
+                <a href="../index.html" class="text-gray-500 hover:text-green-600 transition">
+                    <i class="fas fa-home text-lg"></i>
+                </a>
+                <button onclick="refreshAll()" class="text-gray-500 hover:text-green-600 transition" title="刷新数据">
+                    <i class="fas fa-sync-alt text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="pb-10 px-4 pt-4 max-w-7xl mx-auto">
+        <!-- 加载状态 -->
+        <div id="loadingBox" class="flex flex-col items-center justify-center py-24 text-gray-400">
+            <i class="fas fa-spinner fa-spin text-3xl mb-3"></i>
+            <span class="text-sm">数据加载中...</span>
+        </div>
+
+        <!-- 看板内容 -->
+        <div id="dashboard" class="hidden">
+            <!-- 核心指标 -->
+            <div class="grid grid-cols-3 md:grid-cols-6 gap-3 mb-6">
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-green-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-users mr-1 text-green-500"></i>注册用户</div>
+                    <div class="text-2xl font-bold text-gray-800" id="ovTotalUsers">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-teal-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-user-check mr-1 text-teal-500"></i>活跃打卡用户</div>
+                    <div class="text-2xl font-bold text-gray-800" id="ovActiveUsers">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-blue-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-calendar-check mr-1 text-blue-500"></i>累计打卡</div>
+                    <div class="text-2xl font-bold text-gray-800" id="ovTotalCheckins">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-orange-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-fire mr-1 text-orange-500"></i>今日打卡</div>
+                    <div class="text-2xl font-bold text-gray-800" id="ovTodayCheckins">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-indigo-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-clipboard-check mr-1 text-indigo-500"></i>已完成评估</div>
+                    <div class="text-2xl font-bold text-gray-800" id="ovAssessments">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-purple-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-file-medical mr-1 text-purple-500"></i>生成方案</div>
+                    <div class="text-2xl font-bold text-gray-800" id="ovPlans">-</div>
+                </div>
+            </div>
+
+            <!-- 打卡统计 -->
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+                <div class="bg-white rounded-xl p-4 shadow-sm relative">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-lg font-bold text-gray-800"><i class="fas fa-chart-line text-green-600 mr-2"></i>打卡趋势</h3>
+                        <div class="flex bg-gray-100 rounded-lg p-0.5 text-xs">
+                            <button id="tab7" class="px-3 py-1 rounded-md font-medium" onclick="setTrendDays(7)">近7天</button>
+                            <button id="tab30" class="px-3 py-1 rounded-md font-medium" onclick="setTrendDays(30)">近30天</button>
+                        </div>
+                    </div>
+                    <div class="chart-box relative">
+                        <div class="chart-empty hidden" id="emptyTrend">暂无打卡数据</div>
+                        <div id="chartTrend" class="w-full h-full"></div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-sm relative">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fas fa-list-check text-green-600 mr-2"></i>打卡类型分布</h3>
+                    <div class="chart-box relative">
+                        <div class="chart-empty hidden" id="emptyTypeDist">暂无打卡数据</div>
+                        <div id="chartTypeDist" class="w-full h-full"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 风险评估 -->
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+                <div class="bg-white rounded-xl p-4 shadow-sm relative">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fas fa-shield-halved text-blue-600 mr-2"></i>风险评估等级分布</h3>
+                    <div class="chart-box relative">
+                        <div class="chart-empty hidden" id="emptyRisk">暂无评估数据</div>
+                        <div id="chartRisk" class="w-full h-full"></div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-sm relative">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fas fa-gauge-high text-blue-600 mr-2"></i>风险评分分布</h3>
+                    <div class="chart-box relative">
+                        <div class="chart-empty hidden" id="emptyScoreDist">暂无评估数据</div>
+                        <div id="chartScoreDist" class="w-full h-full"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 用户规模 -->
+            <div class="bg-white rounded-xl p-4 shadow-sm mb-4 relative">
+                <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fas fa-user-plus text-teal-600 mr-2"></i>每日新增用户（近30天）</h3>
+                <div class="chart-box relative">
+                    <div class="chart-empty hidden" id="emptyUsers">暂无注册用户数据</div>
+                    <div id="chartUsers" class="w-full h-full"></div>
+                </div>
+            </div>
+
+            <!-- 健康画像 -->
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                <div class="bg-white rounded-xl p-4 shadow-sm relative">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fas fa-weight-scale text-orange-600 mr-2"></i>BMI 分布</h3>
+                    <div class="chart-box relative">
+                        <div class="chart-empty hidden" id="emptyBmi">暂无档案数据</div>
+                        <div id="chartBmi" class="w-full h-full"></div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-sm relative">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fas fa-cake-candles text-orange-600 mr-2"></i>年龄分布</h3>
+                    <div class="chart-box relative">
+                        <div class="chart-empty hidden" id="emptyAge">暂无档案数据</div>
+                        <div id="chartAge" class="w-full h-full"></div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-sm relative">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fas fa-venus-mars text-orange-600 mr-2"></i>性别比例</h3>
+                    <div class="chart-box relative">
+                        <div class="chart-empty hidden" id="emptyGender">暂无档案数据</div>
+                        <div id="chartGender" class="w-full h-full"></div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="text-center text-xs text-gray-400 mt-6">数据来源：MySQL 数据库 · 实时统计 · 布局 v2（全宽大图）</p>
+        </div>
+    </main>
+    <script src="js/stats.js?v=2"></script>
+</body>
+</html>

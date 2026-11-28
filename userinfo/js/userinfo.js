@@ -41,7 +41,7 @@ async function loadUserInfo() {
 
     const diseaseElement = document.getElementById('infoDisease');
     if (profile.hasDiabetes === 'yes') {
-        diseaseElement.textContent = '已确诊糖尿病';
+        diseaseElement.textContent = '已确诊：' + (profile.diabetesType || '糖尿病');
         diseaseElement.className = 'text-sm font-medium text-red-600';
     } else {
         diseaseElement.textContent = '未患病';

@@ -24,6 +24,15 @@ async function renderAssessment() {
         }
     }
 
+    // 空值保护
+    result.riskLevel = result.riskLevel || '未知';
+    result.totalScore = result.totalScore ?? result.score ?? 0;
+    result.riskDesc = result.riskDesc || '暂无评估描述';
+    result.advice = result.advice || '暂无健康建议';
+    result.bmi = result.bmi || '-';
+    result.needDoctor = result.needDoctor || 'no';
+    result.doctorTip = result.doctorTip || '';
+
     let riskColor, riskBgColor, riskIcon, riskGradient;
 
     if (result.riskLevel === '高风险') {
@@ -51,9 +60,8 @@ async function renderAssessment() {
                 <h2 class="text-2xl font-bold mb-1">${result.riskLevel}</h2>
                 <p class="text-sm opacity-90 mb-4">糖尿病风险评估结果</p>
                 <div class="inline-block bg-white bg-opacity-20 rounded-full px-6 py-2">
-                    <span class="text-sm">风险评分：</span>
-                    <span class="text-3xl font-bold">${result.score}</span>
-                    <span class="text-sm"> / 51 分</span>
+                    <span class="text-sm">综合评分：</span>
+                    <span class="text-3xl font-bold">${result.totalScore ?? result.score}</span>
                 </div>
             </div>
         </div>
@@ -77,6 +85,25 @@ async function renderAssessment() {
             </div>
         </div>
 
+        <!-- 评分构成 -->
+        ${result.cdsrScore !== null && result.cdsrScore !== undefined ? `
+        <div class="bg-white rounded-xl p-4 shadow-sm mb-4">
+            <h3 class="text-base font-bold text-gray-800 mb-3">评分构成</h3>
+            <div class="space-y-2 text-sm text-gray-600">
+                <div class="flex justify-between"><span>CDRS 核心评分</span><span class="font-semibold">${result.cdsrScore} / 51</span></div>
+                <div class="flex justify-between"><span>生活方式修正</span><span class="font-semibold">+${result.lifestyleAdj}</span></div>
+                <div class="flex justify-between"><span>综合评分</span><span class="font-semibold text-gray-800">${result.totalScore}</span></div>
+                ${result.glucoseLevel ? `<div class="flex justify-between"><span>血糖状态</span><span class="font-semibold">${result.glucoseLevel}</span></div>` : ''}
+            </div>
+        </div>` : ''}
+
+        <!-- 就医提示 -->
+        ${result.needDoctor === 'yes' ? `
+        <div class="bg-red-50 rounded-xl p-4 border border-red-200 mb-4">
+            <h3 class="text-base font-bold text-red-700 mb-2 flex items-center"><i class="fas fa-stethoscope mr-2"></i>就医提示</h3>
+            <p class="text-sm text-red-600 leading-relaxed whitespace-pre-line">${result.doctorTip || '建议尽快到内分泌科就诊，做进一步检查。'}</p>
+        </div>` : ''}
+
         <!-- 个人信息摘要 -->
         ${profile ? `
         <div class="bg-white rounded-xl p-4 shadow-sm mb-4">
@@ -97,6 +124,14 @@ async function renderAssessment() {
                 <div class="bg-gray-50 rounded-lg p-3">
                     <p class="text-gray-500 text-xs mb-1">家族史</p>
                     <p class="font-semibold text-gray-800">${profile.familyHistory === 'yes' ? '有' : '无'}</p>
+                </div>
+                <div class="bg-gray-50 rounded-lg p-3">
+                    <p class="text-gray-500 text-xs mb-1">腰围${result.waistlineFinal ? '（计算值）' : ''}</p>
+                    <p class="font-semibold text-gray-800">${result.waistlineFinal || profile.waistline || '-'} cm</p>
+                </div>
+                <div class="bg-gray-50 rounded-lg p-3">
+                    <p class="text-gray-500 text-xs mb-1">收缩压${result.pressureFinal ? '（计算值）' : ''}</p>
+                    <p class="font-semibold text-gray-800">${result.pressureFinal || profile.systolicPressure || '-'} mmHg</p>
                 </div>
             </div>
         </div>

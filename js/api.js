@@ -60,7 +60,7 @@ const API = {
 
     // ========== 首页数据 ==========
     async getHomeData() {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._get(`${CONFIG.backendBase}/home`);
         }
         // mock / dify 都用本地静态数据
@@ -76,7 +76,7 @@ const API = {
     },
 
     async getArticleDetail(id) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._get(`${CONFIG.backendBase}/article/${id}`);
         }
         return new Promise(resolve => setTimeout(() => {
@@ -85,7 +85,7 @@ const API = {
     },
 
     async getDiabetesTypeDetail(id) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._get(`${CONFIG.backendBase}/diabetes-type/${id}`);
         }
         return new Promise(resolve => setTimeout(() => {
@@ -95,7 +95,7 @@ const API = {
 
     // ========== 用户认证 ==========
     async login(username, password) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._post(`${CONFIG.backendBase}/auth/login`, { username, password });
         }
         // mock 模式
@@ -103,12 +103,15 @@ const API = {
             const users = JSON.parse(localStorage.getItem('da_users') || '{}');
             if (users[username] && users[username].password === password) {
                 localStorage.setItem('currentUser', username);
+                localStorage.setItem('da_current_user', username);
                 resolve({ success: true, data: { username, role: users[username].role || 'user' } });
             } else if (username === 'user' && password === 'user123') {
                 localStorage.setItem('currentUser', username);
+                localStorage.setItem('da_current_user', username);
                 resolve({ success: true, data: { username, role: 'user' } });
             } else if (username === 'admin' && password === 'admin123') {
                 localStorage.setItem('currentUser', username);
+                localStorage.setItem('da_current_user', username);
                 resolve({ success: true, data: { username, role: 'admin' } });
             } else {
                 resolve({ success: false, error: '用户名或密码错误' });
@@ -117,7 +120,7 @@ const API = {
     },
 
     async register(username, password) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._post(`${CONFIG.backendBase}/auth/register`, { username, password });
         }
         return new Promise(resolve => setTimeout(() => {
@@ -161,13 +164,26 @@ const API = {
             return this._post(`${CONFIG.backendBase}/assess`, info);
         }
         if (CONFIG.mode === 'dify') {
+            const currentUser = (typeof DataStore !== 'undefined' && DataStore.getCurrentUser()) ? DataStore.getCurrentUser() : 'web_user';
+            const num = v => (v === '' || v === null || v === undefined) ? 0 : v;
             const result = await this.callWorkflow(CONFIG.apiKeys.riskAssessment, {
+                username: currentUser,
                 age: info.age, gender: info.gender, height: info.height, weight: info.weight,
-                waistline: info.waistline, systolic_pressure: info.systolicPressure, family_history: info.familyHistory
+                waistline: num(info.waistline), systolic_pressure: num(info.systolicPressure), family_history: info.familyHistory,
+                fasting_blood_glucose: num(info.fastingBloodGlucose), exercise_frequency: num(info.exerciseFrequency), smoking: info.smoking
             });
             if (result.success) {
                 const o = result.data;
-                return { success: true, data: { score: o.score ?? 0, riskLevel: o.risk_level || '未知', riskDesc: o.risk_desc || '', advice: o.advice || '', bmi: o.bmi || (info.weight / ((info.height / 100) ** 2)).toFixed(1) } };
+                return { success: true, data: {
+                    score: o.score ?? 0, riskLevel: o.risk_level || '未知', riskDesc: o.risk_desc || '',
+                    advice: o.advice || '', bmi: o.bmi || (info.weight / ((info.height / 100) ** 2)).toFixed(1),
+                    glucoseLevel: o.glucose_level || '', needDoctor: o.need_doctor || 'no',
+                    doctorTip: o.doctor_tip || '', cdsrScore: o.cdsr_score ?? null,
+                    totalScore: o.total_score ?? null, lifestyleAdj: o.lifestyle_adj ?? 0,
+                    waistlineFinal: o.waistline_final || null,
+                    pressureFinal: o.pressure_final || null,
+                    riskFactors: o.risk_factors || ''
+                } };
             }
         }
         // mock 模式：本地算法
@@ -232,14 +248,45 @@ const API = {
             return this._post(`${CONFIG.backendBase}/plan`, userInfo);
         }
         if (CONFIG.mode === 'dify') {
+            const currentUser = (typeof DataStore !== 'undefined' && DataStore.getCurrentUser()) ? DataStore.getCurrentUser() : 'web_user';
+            const cnGender = userInfo.gender === 'male' ? '男' : '女';
+            const bmiVal = userInfo.bmi || (userInfo.weight && userInfo.height ? (userInfo.weight / Math.pow(userInfo.height/100, 2)).toFixed(1) : 22);
+            // 糖尿病类型映射（Dify枚举里数字和型之间有空格）
+            const typeMap = {
+                '1型糖尿病': '1 型糖尿病',
+                '2型糖尿病': '2 型糖尿病',
+                '妊娠糖尿病': '妊娠糖尿病',
+                '糖耐量异常': '糖耐量异常',
+                '健康人': '健康人'
+            };
+            const rawType = userInfo.diabetesType || '健康人';
+            const diseaseType = typeMap[rawType] || (userInfo.hasDiabetes === 'yes' ? '2 型糖尿病' : '健康人');
             const result = await this.callWorkflow(CONFIG.apiKeys.planGenerator, {
-                age: userInfo.age, gender: userInfo.gender, height: userInfo.height, weight: userInfo.weight,
-                has_diabetes: userInfo.hasDiabetes, diabetes_type: userInfo.diabetesType || ''
+                username: currentUser,
+                age: userInfo.age,
+                gender: cnGender,
+                bmi: parseFloat(bmiVal),
+                risk_level: userInfo.riskLevel || '低风险',
+                disease_type: diseaseType
             });
             if (result.success) {
                 const o = result.data;
-                return { success: true, data: { diet: o.diet || MockData.lifePlans.diet, exercise: o.exercise || MockData.lifePlans.exercise, tips: o.tips || ['请遵循医嘱'] } };
+                let planText = o.plan || o.text || o.diet || '';
+                planText = planText.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+                let dietText = planText, exerciseText = '';
+                const splitMatch = planText.match(/二[、.]\s*每周运动|二[、.]\s*运动方案|##\s*运动/);
+                if (splitMatch && splitMatch.index > 50) {
+                    dietText = planText.slice(0, splitMatch.index).trim();
+                    exerciseText = planText.slice(splitMatch.index).trim();
+                }
+                return { success: true, data: {
+                    diet: dietText || MockData.lifePlans.diet,
+                    exercise: exerciseText || MockData.lifePlans.exercise,
+                    tips: o.tips || ['请遵循医嘱']
+                } };
             }
+            console.error('Dify方案生成失败:', result.error);
+            return { success: false, error: result.error || 'Dify调用失败' };
         }
         return new Promise(resolve => setTimeout(() => resolve({
             success: true,
@@ -253,7 +300,7 @@ const API = {
 
     // 获取用户最新方案
     async getPlan(username) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._get(`${CONFIG.backendBase}/plan/${username}`);
         }
         // mock模式从localStorage获取
@@ -265,7 +312,7 @@ const API = {
 
     // ========== 打卡 ==========
     async doCheckin(username, date, type) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._post(`${CONFIG.backendBase}/checkin`, { username, date, type });
         }
         return new Promise(resolve => setTimeout(() => {
@@ -282,7 +329,7 @@ const API = {
     },
 
     async cancelCheckin(username, date, type) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._post(`${CONFIG.backendBase}/checkin/cancel`, { username, date, type });
         }
         return new Promise(resolve => setTimeout(() => {
@@ -295,7 +342,7 @@ const API = {
     },
 
     async getCheckins(username, date) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._get(`${CONFIG.backendBase}/checkin/${username}/${date}`);
         }
         return new Promise(resolve => setTimeout(() => {
@@ -305,7 +352,7 @@ const API = {
     },
 
     async getCheckinStats(username) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._get(`${CONFIG.backendBase}/checkin/stats/${username}`);
         }
         return new Promise(resolve => setTimeout(() => {
@@ -322,7 +369,7 @@ const API = {
     },
 
     async getCheckinHistory(username, days = 7) {
-        if (CONFIG.mode === 'backend') {
+        if (CONFIG.mode === 'backend' || CONFIG.mode === 'dify') {
             return this._get(`${CONFIG.backendBase}/checkin/history/${username}?days=${days}`);
         }
         return new Promise(resolve => setTimeout(() => {
@@ -367,7 +414,9 @@ const API = {
     async chatWithDoctor(message, doctorId) {
         const username = DataStore.getCurrentUser() || 'guest';
         if (CONFIG.mode === 'backend') {
-            const doctor = MockData.doctors.find(d => d.id == doctorId) || MockData.doctors[0];
+            // 优先用后端返回的医生列表（main.js 里存的 window.serverDoctors）
+            const srv = (typeof window !== 'undefined' && window.serverDoctors) ? window.serverDoctors : [];
+            let doctor = srv.find(d => d.id == doctorId) || MockData.doctors.find(d => d.id == doctorId) || srv[0] || MockData.doctors[0];
             return this._post(`${CONFIG.backendBase}/chat`, { username, message, chatType: 'doctor', doctorName: doctor.name });
         }
         if (CONFIG.mode === 'dify') {

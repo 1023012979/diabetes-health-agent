@@ -1,0 +1,466 @@
+app:
+  description: 糖尿病风险预测工作流 v2（CDRS核心评分 + 血糖分层 + 生活方式修正 + LLM个性化建议 + MySQL落库）
+  icon: 🩺
+  icon_background: '#FFEAD5'
+  mode: workflow
+  name: 风险预测
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.1.5
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions: []
+      allowed_file_types: []
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        image_file_size_limit: 10
+        video_file_size_limit: 100
+        word_file_size_limit: 50
+    opening_statement: ''
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    system_parameters: {}
+    text_to_speech:
+      enabled: false
+  graph:
+    edges:
+    - id: start-calc
+      source: start
+      sourceHandle: source
+      target: calc
+      targetHandle: target
+      type: custom
+      data:
+        isInIteration: false
+        sourceType: start
+        targetType: code
+      selected: false
+    - id: calc-llm
+      source: calc
+      sourceHandle: source
+      target: llm
+      targetHandle: target
+      type: custom
+      data:
+        isInIteration: false
+        sourceType: code
+        targetType: llm
+      selected: false
+    - id: llm-parse
+      source: llm
+      sourceHandle: source
+      target: parse
+      targetHandle: target
+      type: custom
+      data:
+        isInIteration: false
+        sourceType: llm
+        targetType: code
+      selected: false
+    - id: parse-http
+      source: parse
+      sourceHandle: source
+      target: http
+      targetHandle: target
+      type: custom
+      data:
+        isInIteration: false
+        sourceType: code
+        targetType: http-request
+      selected: false
+    - id: http-end
+      source: http
+      sourceHandle: source
+      target: end
+      targetHandle: target
+      type: custom
+      data:
+        isInIteration: false
+        sourceType: http-request
+        targetType: end
+      selected: false
+    nodes:
+    - id: start
+      type: custom
+      position:
+        x: 40
+        y: 200
+      positionAbsolute:
+        x: 40
+        y: 200
+      selected: false
+      sourceHandle: source
+      height: 53
+      data:
+        type: custom
+        title: 开始
+        desc: ''
+        selected: false
+        variables:
+        - variable: username
+          label: 用户名
+          type: text-input
+          required: true
+          max_length: 48
+          options: []
+        - variable: age
+          label: 年龄
+          type: number
+          required: true
+          max_length: 3
+          options: []
+        - variable: gender
+          label: 性别
+          type: select
+          required: true
+          max_length: ''
+          options:
+          - male
+          - female
+        - variable: height
+          label: 身高
+          type: number
+          required: true
+          max_length: 6
+          options: []
+        - variable: weight
+          label: 体重
+          type: number
+          required: true
+          max_length: 6
+          options: []
+        - variable: waistline
+          label: 腰围
+          type: number
+          required: false
+          max_length: 6
+          options: []
+        - variable: systolic_pressure
+          label: 收缩压
+          type: number
+          required: false
+          max_length: 6
+          options: []
+        - variable: family_history
+          label: 家族病史
+          type: select
+          required: true
+          max_length: ''
+          options:
+          - 'yes'
+          - 'no'
+        - variable: fasting_blood_glucose
+          label: 空腹血糖
+          type: number
+          required: false
+          max_length: 6
+          options: []
+        - variable: exercise_frequency
+          label: 运动频率
+          type: number
+          required: false
+          max_length: 3
+          options: []
+        - variable: smoking
+          label: 吸烟史
+          type: select
+          required: false
+          max_length: ''
+          options:
+          - 'yes'
+          - 'no'
+    - id: calc
+      type: custom
+      position:
+        x: 380
+        y: 200
+      positionAbsolute:
+        x: 380
+        y: 200
+      selected: false
+      data:
+        type: code
+        title: 风险计算
+        desc: BMI + CDRS 核心评分 + 血糖分层 + 生活方式修正 + 风险分级
+        code_language: python3
+        code: "def main(username, age, gender, height, weight, waistline,\n         systolic_pressure, family_history, fasting_blood_glucose,\n         exercise_frequency, smoking):\n    # 枚举白名单校验\n    if gender in ('male', '男'):\n        gender = 'male'\n    elif gender in ('female', '女'):\n        gender = 'female'\n    else:\n        return {'bmi': None, 'cdsr_score': None, 'glucose_level': '输入格式错误',\n                'glucose_adj': 0, 'lifestyle_adj': 0, 'total_score': None,\n                'risk_level': '输入错误', 'need_doctor': 'no',\n                'risk_factors': f'gender 取值不合法: {gender!r}'}\n\n    if family_history in ('yes', '有', '是', '1'):\n        family_history = 'yes'\n    elif family_history in ('no', '无', '否', '0'):\n        family_history = 'no'\n    else:\n        return {'bmi': None, 'cdsr_score': None, 'glucose_level': '输入格式错误',\n                'glucose_adj': 0, 'lifestyle_adj': 0, 'total_score': None,\n                'risk_level': '输入错误', 'need_doctor': 'no',\n                'risk_factors': f'family_history 取值不合法: {family_history!r}'}\n\n    if smoking in ('yes', '有', '是', '1'):\n        smoking = 'yes'\n    elif smoking in ('no', '无', '否', '0', None, ''):\n        smoking = 'no'\n    else:\n        return {'bmi': None, 'cdsr_score': None, 'glucose_level': '输入格式错误',\n                'glucose_adj': 0, 'lifestyle_adj': 0, 'total_score': None,\n                'risk_level': '输入错误', 'need_doctor': 'no',\n                'risk_factors': f'smoking 取值不合法: {smoking!r}'}\n\n    if not age or not height or not weight:\n        return {\n            'bmi': None, 'cdsr_score': None, 'glucose_level': '数据不足',\n            'glucose_adj': 0, 'lifestyle_adj': 0, 'total_score': None,\n            'risk_level': '数据不足', 'need_doctor': 'no', 'risk_factors': '数据不足'\n        }\n\n    age = float(age)\n    height = float(height)\n    weight = float(weight)\n    bmi = round(weight / ((height / 100) ** 2), 1)\n    factors = []\n    score = 0\n\n    if 20 <= age <= 24: score += 0\n    elif 25 <= age <= 34: score += 4\n    elif 35 <= age <= 39: score += 8\n    elif 40 <= age <= 44: score += 11\n    elif 45 <= age <= 49: score += 12\n    elif 50 <= age <= 54: score += 13\n    elif 55 <= age <= 59: score += 15\n    elif 60 <= age <= 64: score += 16\n    elif 65 <= age <= 74: score += 18\n\n    if bmi < 22: score += 0\n    elif bmi < 24: score += 1\n    elif bmi < 30:\n        score += 3\n        factors.append('超重(BMI偏高)')\n    else:\n        score += 5\n        factors.append('肥胖(BMI过高)')\n\n    if waistline:\n        w = float(waistline)\n        if gender == 'male':\n            if w < 75: score += 0\n            elif w < 80: score += 3\n            elif w < 85: score += 5\n            elif w < 90: score += 7\n            elif w < 95: score += 8\n            else: score += 10\n            if w >= 90: factors.append('腹型肥胖(腰围超标)')\n        else:\n            if w < 70: score += 0\n            elif w < 75: score += 3\n            elif w < 80: score += 5\n            elif w < 85: score += 7\n            elif w < 90: score += 8\n            else: score += 10\n            if w >= 85: factors.append('腹型肥胖(腰围超标)')\n\n    if systolic_pressure:\n        p = float(systolic_pressure)\n        if p < 110: score += 0\n        elif p < 120: score += 1\n        elif p < 130: score += 3\n        elif p < 140: score += 6\n        elif p < 150: score += 7\n        elif p < 160: score += 8\n        else: score += 10\n        if p >= 140: factors.append('血压偏高')\n\n    if family_history == 'yes':\n        score += 6\n        factors.append('有糖尿病家族史')\n    if gender == 'male':\n        score += 2\n\n    cdsr_score = score\n\n    glucose_level = '未填写'\n    glucose_adj = 0\n    if fasting_blood_glucose:\n        g = float(fasting_blood_glucose)\n        if g < 5.6:\n            glucose_level = '正常'\n            glucose_adj = 0\n        elif g < 6.1:\n            glucose_level = '临界偏高'\n            glucose_adj = 2\n            factors.append('空腹血糖临界偏高')\n        elif g < 7.0:\n            glucose_level = '空腹血糖受损(糖尿病前期)'\n            glucose_adj = 6\n            factors.append('空腹血糖受损(糖尿病前期)')\n        else:\n            glucose_level = '疑似糖尿病'\n            glucose_adj = 8\n            factors.append('血糖达到糖尿病诊断标准')\n\n    lifestyle_adj = 0\n    if smoking == 'yes':\n        lifestyle_adj += 2\n        factors.append('吸烟')\n    if exercise_frequency is not None and exercise_frequency != '':\n        ef = float(exercise_frequency)\n        if ef < 1:\n            lifestyle_adj += 2\n            factors.append('几乎不运动')\n        elif ef < 3:\n            lifestyle_adj += 1\n            factors.append('运动偏少')\n\n    total_score = cdsr_score + glucose_adj + lifestyle_adj\n\n    if glucose_level == '疑似糖尿病':\n        risk_level = '高风险'\n    elif total_score >= 25:\n        risk_level = '高风险'\n    elif total_score >= 15:\n        risk_level = '中风险'\n    else:\n        risk_level = '低风险'\n    if glucose_level == '空腹血糖受损(糖尿病前期)' and risk_level == '低风险':\n        risk_level = '中风险'\n\n    need_doctor = 'no'\n    if glucose_level == '疑似糖尿病' or total_score >= 25:\n        need_doctor = 'yes'\n    if systolic_pressure and float(systolic_pressure) >= 160:\n        need_doctor = 'yes'\n\n    if not factors:\n        factors.append('无显著风险因素')\n\n    return {\n        'bmi': bmi,\n        'cdsr_score': cdsr_score,\n        'glucose_level': glucose_level,\n        'glucose_adj': glucose_adj,\n        'lifestyle_adj': lifestyle_adj,\n        'total_score': total_score,\n        'risk_level': risk_level,\n        'need_doctor': need_doctor,\n        'risk_factors': '、'.join(factors)\n    }\n"
+        variables:
+        - variable: username
+          value:
+          - start
+          - username
+        - variable: age
+          value:
+          - start
+          - age
+        - variable: gender
+          value:
+          - start
+          - gender
+        - variable: height
+          value:
+          - start
+          - height
+        - variable: weight
+          value:
+          - start
+          - weight
+        - variable: waistline
+          value:
+          - start
+          - waistline
+        - variable: systolic_pressure
+          value:
+          - start
+          - systolic_pressure
+        - variable: family_history
+          value:
+          - start
+          - family_history
+        - variable: fasting_blood_glucose
+          value:
+          - start
+          - fasting_blood_glucose
+        - variable: exercise_frequency
+          value:
+          - start
+          - exercise_frequency
+        - variable: smoking
+          value:
+          - start
+          - smoking
+        outputs:
+          bmi:
+            type: number
+          cdsr_score:
+            type: number
+          glucose_level:
+            type: string
+          glucose_adj:
+            type: number
+          lifestyle_adj:
+            type: number
+          total_score:
+            type: number
+          risk_level:
+            type: string
+          need_doctor:
+            type: string
+          risk_factors:
+            type: string
+    - id: llm
+      type: custom
+      position:
+        x: 760
+        y: 200
+      positionAbsolute:
+        x: 760
+        y: 200
+      selected: false
+      data:
+        type: llm
+        title: 个性化建议
+        desc: 基于用户数据生成个性化健康建议
+        model:
+          provider: deepseek
+          name: deepseek-chat
+          mode: chat
+          completion_params:
+            temperature: 0.4
+            max_tokens: 1500
+        prompt_config:
+          prompt_template:
+          - role: system
+            text: '你是糖尿病健康管理专家。请基于《中国2型糖尿病防治指南（2020年版）》和用户实际体检数据，生成个性化、可执行的健康建议。
+
+
+              【用户数据】
+
+              年龄 {{#start.age#}} 岁，性别 {{#start.gender#}}，身高 {{#start.height#}} cm，体重 {{#start.weight#}} kg，BMI {{#calc.bmi#}}
+
+              腰围 {{#start.waistline#}} cm，收缩压 {{#start.systolic_pressure#}} mmHg，家族史 {{#start.family_history#}}
+
+              空腹血糖 {{#start.fasting_blood_glucose#}} mmol/L，每周运动 {{#start.exercise_frequency#}} 次，吸烟 {{#start.smoking#}}
+
+
+              【评估结果】
+
+              CDRS 核心评分 {{#calc.cdsr_score#}} / 51，血糖修正 +{{#calc.glucose_adj#}} 分（{{#calc.glucose_level#}}），生活方式修正 +{{#calc.lifestyle_adj#}} 分
+
+              综合评分 {{#calc.total_score#}}，风险等级 {{#calc.risk_level#}}，建议就医：{{#calc.need_doctor#}}
+
+              主要风险因素：{{#calc.risk_factors#}}
+
+
+              【输出要求】
+
+              只输出一个 JSON 对象，不要输出任何其他内容、解释或 Markdown 代码块，格式如下：
+
+              {"risk_desc": "两到三句话，结合该用户的具体指标解释风险主要来自哪里", "advice": "4-6条建议，每条用换行分隔，必须针对该用户的主要风险因素，具体可执行", "doctor_tip": "若建议就医标记为yes或风险等级为中高风险，写明就医指征和就诊科室（内分泌科）；否则写暂无需立即就医，建议每半年复查一次空腹血糖和糖化血红蛋白"}
+
+
+              【建议要点】
+
+              1. 血糖偏高/受损：建议复查OGTT或糖化血红蛋白，控制精制碳水摄入
+
+              2. 吸烟：强调戒烟并给出具体方法
+
+              3. 运动少：给出每周具体频次（如每周5天、每次30分钟快走）和强度
+
+              4. 超重/腹型肥胖：给出减重目标（减重5-10%）和饮食调整建议
+
+              5. 结尾固定提示：本建议仅供参考，不能替代专业医生诊断
+
+              '
+          - role: user
+            text: 请根据上述信息生成健康建议。
+        context:
+          enabled: false
+          variableSelector: []
+        vision:
+          enabled: false
+          variableSelector: []
+        memory:
+          role_prefix:
+            user: ''
+            assistant: ''
+          window:
+            enabled: false
+            size: 50
+        output_schema: {}
+    - id: parse
+      type: custom
+      position:
+        x: 1140
+        y: 200
+      positionAbsolute:
+        x: 1140
+        y: 200
+      selected: false
+      data:
+        type: code
+        title: 解析建议
+        desc: 解析 LLM 输出的 JSON 为三个独立字段
+        code_language: python3
+        code: "import json, re\n\ndef main(llm_output):\n    text = (llm_output or '').strip()\n    text = re.sub(r'^```(?:json)?\\s*', '', text)\n    text = re.sub(r'\\s*```$', '', text)\n    s = text.find('{')\n    e = text.rfind('}')\n    if s >= 0 and e > s:\n        text = text[s:e+1]\n    try:\n        data = json.loads(text)\n        return {\n            'risk_desc': str(data.get('risk_desc', '')),\n            'advice': str(data.get('advice', '')),\n            'doctor_tip': str(data.get('doctor_tip', ''))\n        }\n    except Exception:\n        return {\n            'risk_desc': '建议生成解析失败',\n            'advice': llm_output or '',\n            'doctor_tip': ''\n        }\n"
+        variables:
+        - variable: llm_output
+          value:
+          - llm
+          - text
+        outputs:
+          risk_desc:
+            type: string
+          advice:
+            type: string
+          doctor_tip:
+            type: string
+    - id: http
+      type: custom
+      position:
+        x: 1520
+        y: 200
+      positionAbsolute:
+        x: 1520
+        y: 200
+      selected: false
+      data:
+        type: http-request
+        title: 保存健康档案
+        desc: POST 到后端 /api/assessment/save 落库 MySQL
+        method: post
+        url: http://host.docker.internal:5000/api/assessment/save
+        authorization: null
+        headers: ''
+        params: ''
+        body:
+          type: json
+          data: "{\n  \"username\": \"{{#start.username#}}\",\n  \"age\": {{#start.age#}},\n  \"gender\": \"{{#start.gender#}}\",\n  \"height\": {{#start.height#}},\n  \"weight\": {{#start.weight#}},\n  \"waistline\": {{#start.waistline#}},\n  \"systolicPressure\": {{#start.systolic_pressure#}},\n  \"familyHistory\": \"{{#start.family_history#}}\",\n  \"fastingBloodGlucose\": {{#start.fasting_blood_glucose#}},\n  \"exerciseFrequency\": {{#start.exercise_frequency#}},\n  \"smoking\": \"{{#start.smoking#}}\",\n  \"score\": {{#calc.total_score#}},\n  \"totalScore\": {{#calc.total_score#}},\n  \"cdsrScore\": {{#calc.cdsr_score#}},\n  \"bmi\": {{#calc.bmi#}},\n  \"glucoseLevel\": \"{{#calc.glucose_level#}}\",\n  \"lifestyleAdj\": {{#calc.lifestyle_adj#}},\n  \"riskLevel\": \"{{#calc.risk_level#}}\",\n  \"riskDesc\": \"{{#parse.risk_desc#}}\",\n  \"advice\": \"{{#parse.advice#}}\",\n  \"doctorTip\": \"{{#parse.doctor_tip#}}\",\n  \"needDoctor\": \"{{#calc.need_doctor#}}\"\n}\n"
+        variables: []
+        timeout:
+          max_connect_timeout: 10
+          max_read_timeout: 60
+          max_write_timeout: 10
+        retry_config:
+          retry_enabled: false
+          max_retries: 1
+          retry_interval: 1000
+        error_strategy: continue-on-error
+    - id: end
+      type: custom
+      position:
+        x: 1900
+        y: 200
+      positionAbsolute:
+        x: 1900
+        y: 200
+      selected: false
+      data:
+        type: end
+        title: 结束
+        desc: ''
+        outputs:
+        - variable: score
+          value:
+          - calc
+          - total_score
+        - variable: total_score
+          value:
+          - calc
+          - total_score
+        - variable: cdsr_score
+          value:
+          - calc
+          - cdsr_score
+        - variable: bmi
+          value:
+          - calc
+          - bmi
+        - variable: risk_level
+          value:
+          - calc
+          - risk_level
+        - variable: risk_desc
+          value:
+          - parse
+          - risk_desc
+        - variable: advice
+          value:
+          - parse
+          - advice
+        - variable: doctor_tip
+          value:
+          - parse
+          - doctor_tip
+        - variable: glucose_level
+          value:
+          - calc
+          - glucose_level
+        - variable: lifestyle_adj
+          value:
+          - calc
+          - lifestyle_adj
+        - variable: need_doctor
+          value:
+          - calc
+          - need_doctor
+    viewport:
+      x: 0
+      y: 0
+      zoom: 1

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI智能管理平台 - 糖尿病预治智能助手</title>
+    <link rel="stylesheet" href="../lib/font-awesome/css/all.min.css">
+    <script src="../lib/tailwind.min.js"></script>
+    <script src="../js/mock-data.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script>var PAGE_PREFIX = "../";</script>
+    <script src="../js/index.js"></script>
+    <style>
+        .toast {
+            position: fixed; left: 50%; top: 20%; transform: translateX(-50%);
+            background: rgba(17, 24, 39, 0.88); color: #fff; padding: 10px 22px;
+            border-radius: 9999px; font-size: 14px; z-index: 9999;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); max-width: 80vw; text-align: center;
+        }
+        .stat-card { transition: transform .15s ease; }
+        .stat-card:hover { transform: translateY(-2px); }
+        .chat-content {
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+            overflow: hidden; word-break: break-all;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="sticky top-0 bg-white shadow-sm z-10">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center">
+                <button onclick="Utils.goBack()" class="text-gray-600 mr-2">
+                    <i class="fas fa-chevron-left text-lg"></i>
+                </button>
+                <i class="fas fa-cogs text-red-600 text-xl mr-2"></i>
+                <h2 class="text-lg font-bold text-gray-800">AI智能管理平台</h2>
+            </div>
+            <div class="flex space-x-3">
+                <a href="../index.html" class="text-gray-500 hover:text-red-600 transition">
+                    <i class="fas fa-home text-lg"></i>
+                </a>
+                <button onclick="refreshAll()" class="text-gray-500 hover:text-red-600 transition" title="刷新数据">
+                    <i class="fas fa-sync-alt text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="pb-10 px-4 pt-4 max-w-6xl mx-auto">
+        <!-- 加载状态 -->
+        <div id="loadingBox" class="flex flex-col items-center justify-center py-24 text-gray-400">
+            <i class="fas fa-spinner fa-spin text-3xl mb-3"></i>
+            <span class="text-sm">数据加载中...</span>
+        </div>
+
+        <!-- 平台内容 -->
+        <div id="dashboard" class="hidden">
+            <!-- 核心指标 -->
+            <div class="grid grid-cols-3 md:grid-cols-6 gap-3 mb-6">
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-green-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-users mr-1 text-green-500"></i>注册用户</div>
+                    <div class="text-2xl font-bold text-gray-800" id="adTotalUsers">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-teal-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-user-check mr-1 text-teal-500"></i>活跃打卡用户</div>
+                    <div class="text-2xl font-bold text-gray-800" id="adActiveUsers">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-blue-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-calendar-check mr-1 text-blue-500"></i>累计打卡</div>
+                    <div class="text-2xl font-bold text-gray-800" id="adTotalCheckins">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-orange-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-fire mr-1 text-orange-500"></i>今日打卡</div>
+                    <div class="text-2xl font-bold text-gray-800" id="adTodayCheckins">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-indigo-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-clipboard-check mr-1 text-indigo-500"></i>已完成评估</div>
+                    <div class="text-2xl font-bold text-gray-800" id="adAssessments">-</div>
+                </div>
+                <div class="stat-card bg-white rounded-xl p-4 shadow-sm border-l-4 border-purple-500">
+                    <div class="text-xs text-gray-500 mb-1"><i class="fas fa-comments mr-1 text-purple-500"></i>生成方案</div>
+                    <div class="text-2xl font-bold text-gray-800" id="adPlans">-</div>
+                </div>
+            </div>
+
+            <!-- 功能切换 -->
+            <div class="flex bg-white rounded-xl shadow-sm mb-4 p-1 w-fit">
+                <button id="tabChat" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-100 text-red-600" onclick="switchTab('chat')">AI 咨询记录</button>
+                <button id="tabUsers" class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-500" onclick="switchTab('users')">用户管理</button>
+            </div>
+
+            <!-- AI 咨询记录 -->
+            <div id="panelChat" class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                    <h3 class="text-base font-bold text-gray-800"><i class="fas fa-comments text-purple-600 mr-2"></i>AI 咨询记录</h3>
+                    <div class="flex items-center space-x-2">
+                        <input type="text" id="chatFilter" placeholder="按用户名筛选" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <button onclick="filterChats()" class="bg-purple-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition">筛选</button>
+                        <button onclick="clearChatFilter()" class="text-gray-400 hover:text-gray-600 text-sm px-1">清空</button>
+                    </div>
+                </div>
+                <div id="chatEmpty" class="hidden text-center text-gray-400 py-10 text-sm">暂无 AI 咨询记录</div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-gray-500 border-b border-gray-100">
+                                <th class="px-4 py-3 font-medium w-28">用户</th>
+                                <th class="px-4 py-3 font-medium w-16">角色</th>
+                                <th class="px-4 py-3 font-medium">内容</th>
+                                <th class="px-4 py-3 font-medium w-40">时间</th>
+                            </tr>
+                        </thead>
+                        <tbody id="chatTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 用户管理 -->
+            <div id="panelUsers" class="bg-white rounded-xl shadow-sm overflow-hidden hidden">
+                <div class="px-4 py-3 border-b border-gray-100">
+                    <h3 class="text-base font-bold text-gray-800"><i class="fas fa-users text-green-600 mr-2"></i>用户列表</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-gray-500 border-b border-gray-100">
+                                <th class="px-4 py-3 font-medium">#</th>
+                                <th class="px-4 py-3 font-medium">用户名</th>
+                                <th class="px-4 py-3 font-medium">角色</th>
+                                <th class="px-4 py-3 font-medium">注册时间</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <p class="text-center text-xs text-gray-400 mt-6">数据来源：MySQL 数据库 · AI 智能管理平台 · 管理员专用</p>
+        </div>
+    </main>
+    <script src="js/admin.js"></script>
+</body>
+</html>

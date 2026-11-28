@@ -38,6 +38,7 @@ async function doLogin() {
     const result = await API.login(username, password);
     if (result.success) {
         localStorage.setItem('currentUser', result.data.username);
+        localStorage.setItem('da_current_user', result.data.username);
         localStorage.setItem('currentUserRole', result.data.role || 'user');
         Utils.showToast('登录成功！');
         setTimeout(() => { window.location.href = 'index.html'; }, 500);

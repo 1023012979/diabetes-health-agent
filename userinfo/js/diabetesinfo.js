@@ -62,16 +62,6 @@ async function goNext() {
     const tempData = { hasDiabetes: hasDiabetes, diabetesType: diabetesType };
     localStorage.setItem('da_temp_profile', JSON.stringify(tempData));
 
-    if (hasDiabetes === 'yes') {
-        // 已患病，直接保存到后端并返回
-        const currentUser = DataStore.getCurrentUser();
-        const profile = { hasDiabetes, diabetesType };
-        await API.saveProfile(currentUser, profile);
-        localStorage.removeItem('da_temp_profile');
-        Utils.showToast('信息保存成功');
-        setTimeout(() => { window.location.href = 'userinfo.html'; }, 1000);
-    } else {
-        // 未患病，进入详细信息填写
-        window.location.href = 'healthinfo.html';
-    }
+    // 不管是否患病，都进入健康信息填写页
+    window.location.href = 'healthinfo.html';
 }

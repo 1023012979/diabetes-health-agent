@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>模块关系图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #fff; padding: 30px; }
+  .wrap { width: 1540px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 26px; color: #0f172a; margin-bottom: 6px; }
+  .sub { text-align: center; font-size: 14px; color: #64748b; margin-bottom: 24px; }
+  .layer { border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; position: relative; }
+  .layer-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .box { flex: 1; min-width: 120px; background: #fff; border-radius: 8px; padding: 10px 12px; text-align: center; font-size: 13px; color: #0f172a; border: 1.5px solid; }
+  .box .t { font-weight: 600; font-size: 14px; }
+  .box .d { font-size: 11px; color: #64748b; margin-top: 3px; }
+
+  .L1 { background: #ecfeff; border: 2px solid #0e7490; }
+  .L1 .box { border-color: #0e7490; }
+  .L1 .layer-title { color: #0e7490; }
+
+  .L2 { background: #fff7ed; border: 2px solid #c2410c; }
+  .L2 .box { border-color: #c2410c; }
+  .L2 .layer-title { color: #c2410c; }
+
+  .L3 { background: #f0fdf4; border: 2px solid #059669; }
+  .L3 .box { border-color: #059669; }
+  .L3 .layer-title { color: #059669; }
+
+  .L4 { background: #f8fafc; border: 2px solid #475569; }
+  .L4 .box { border-color: #475569; }
+  .L4 .layer-title { color: #334155; }
+
+  .arrow-row { text-align: center; font-size: 22px; color: #475569; line-height: 1; margin: -4px 0; }
+  .legend { display: flex; gap: 24px; justify-content: center; margin-top: 16px; font-size: 12px; color: #475569; }
+  .legend span::before { content: "■"; margin-right: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>系统模块关系图</h1>
+  <div class="sub">浏览器前端（静态页面） → Flask REST API → 数据访问层 / LLM 客户端 → MySQL 与外部大模型</div>
+
+  <div class="layer L1">
+    <div class="layer-title">① 表现层 · 浏览器前端（HTML5 + Tailwind + ECharts + Swiper）</div>
+    <div class="row">
+      <div class="box"><div class="t">login.html</div><div class="d">登录 / 注册</div></div>
+      <div class="box"><div class="t">main/</div><div class="d">首页 · 科普文章</div></div>
+      <div class="box"><div class="t">userinfo/</div><div class="d">健康档案 · CDRS 评估</div></div>
+      <div class="box"><div class="t">scheme/</div><div class="d">个性化方案</div></div>
+      <div class="box"><div class="t">checkin/ · lifeadvice/</div><div class="d">每日 6 项打卡</div></div>
+      <div class="box"><div class="t">ai/</div><div class="d">AI 问答 · 医师咨询</div></div>
+      <div class="box"><div class="t">stats/ · tools/</div><div class="d">统计看板 · 健康工具</div></div>
+      <div class="box"><div class="t">admin/</div><div class="d">管理后台（admin）</div></div>
+    </div>
+  </div>
+
+  <div class="arrow-row">▲ ▼ HTTP / JSON（fetch → /api/*）</div>
+
+  <div class="layer L2">
+    <div class="layer-title">② 应用层 · Flask 后端（app.py · 端口 5000 · Flask-CORS）</div>
+    <div class="row">
+      <div class="box"><div class="t">/api/auth/*</div><div class="d">注册 / 登录（SHA256+盐）</div></div>
+      <div class="box"><div class="t">/api/profile</div><div class="d">健康档案读写</div></div>
+      <div class="box"><div class="t">/api/assess</div><div class="d">CDRS 评分计算</div></div>
+      <div class="box"><div class="t">/api/plan</div><div class="d">个性化方案生成</div></div>
+      <div class="box"><div class="t">/api/checkin/*</div><div class="d">打卡 / 统计 / 历史</div></div>
+      <div class="box"><div class="t">/api/chat/*</div><div class="d">AI / 医师对话</div></div>
+      <div class="box"><div class="t">/api/home</div><div class="d">轮播 · 医生 · 文章</div></div>
+    </div>
+  </div>
+
+  <div class="arrow-row">▲ ▼</div>
+
+  <div class="layer L3">
+    <div class="layer-title">③ 服务层</div>
+    <div class="row">
+      <div class="box" style="flex:1.2"><div class="t">database.py</div><div class="d">数据访问层 · pymysql<br>连接池 / CRUD / 密码哈希</div></div>
+      <div class="box" style="flex:1.2"><div class="t">deepseek_client.py</div><div class="d">LLM 客户端<br>统一封装 · prompt 模板 · 错误兜底</div></div>
+      <div class="box" style="flex:1"><div class="t">config.py</div><div class="d">环境变量<br>多环境配置管理</div></div>
+    </div>
+  </div>
+
+  <div class="arrow-row">▲ ▼</div>
+
+  <div class="layer L4">
+    <div class="layer-title">④ 数据与外部依赖层</div>
+    <div class="row">
+      <div class="box"><div class="t">MySQL 8</div><div class="d">users / health_profiles<br>checkins / plans / chat_records</div></div>
+      <div class="box"><div class="t">DeepSeek API</div><div class="d">deepseek-chat（云端）</div></div>
+      <div class="box"><div class="t">Ollama</div><div class="d">qwen2.5:7b（本地）</div></div>
+      <div class="box"><div class="t">Dify 工作流</div><div class="d">风险预测 v2 编排</div></div>
+      <div class="box"><div class="t">Mock 模式</div><div class="d">离线兜底演示</div></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span style="color:#0e7490">表现层（前端页面）</span>
+    <span style="color:#c2410c">应用层（Flask 路由）</span>
+    <span style="color:#059669">服务层（业务封装）</span>
+    <span style="color:#475569">数据 / 外部依赖</span>
+  </div>
+</div>
+</body>
+</html>

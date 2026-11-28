@@ -10,7 +10,7 @@ const CONFIG = {
     // mock: 纯前端模拟数据，无需后端
     // backend: 本地 Flask 后端 + Ollama/DeepSeek 大模型
     // dify: 直接调用 Dify API
-    mode: 'backend',
+    mode: 'dify',
 
     // ===== 本地 Flask 后端配置（mode=backend 时使用）=====
     // 开发环境：http://localhost:5000/api
@@ -20,12 +20,13 @@ const CONFIG = {
     // ===== Dify API 配置（mode=dify 时使用）=====
     // 云端版：https://api.dify.ai/v1
     // 私有部署：http://your-dify-server/v1
-    difyApiBase: 'https://api.dify.ai/v1',
+    difyApiBase: 'http://localhost:5000/api/dify',
+    // Dify 应用 API Key 请在本地 .env / 私有配置中填写，勿提交真实密钥
     apiKeys: {
-        aiAssistant: 'app-xxxxxxxxxxxxxxxxxxxxxxxx',
-        riskAssessment: 'app-xxxxxxxxxxxxxxxxxxxxxxxx',
-        planGenerator: 'app-xxxxxxxxxxxxxxxxxxxxxxxx',
-        doctorConsult: 'app-xxxxxxxxxxxxxxxxxxxxxxxx'
+        aiAssistant: '',
+        riskAssessment: '',
+        planGenerator: '',
+        doctorConsult: ''
     },
 
     // 请求超时时间（毫秒）

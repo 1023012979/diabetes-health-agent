@@ -22,7 +22,7 @@
 ### 后端
 - Python 3.11+
 - Flask 3.0
-- SQLite（轻量级，无需额外安装）
+- MySQL 8（用户、健康档案、打卡、对话等数据存储）
 - Gunicorn（生产部署）
 
 ### AI 模型
@@ -31,6 +31,8 @@
 - 本地模拟数据（离线可用）
 
 ## 快速开始
+
+> 数据库要求：本机已安装 MySQL 8。连接参数通过环境变量 MYSQL_HOST / MYSQL_PORT / MYSQL_USER / MYSQL_PASSWORD / MYSQL_DB 配置（默认 127.0.0.1:3306、用户 oot、库 diabetes_assistant），首次启动后端会自动建库建表并写入演示账号。
 
 ### 方式一：本地开发运行
 
@@ -168,6 +170,7 @@ DEEPSEEK_MODEL=deepseek-chat
 
 - 普通用户：`user` / `user123`
 - 管理员：`admin` / `admin123`
+- 数据统计看板演示数据：`python backend/seed_demo_data.py` 生成，`python backend/seed_demo_data.py --clear` 删除
 
 ## 项目结构
 
@@ -247,7 +250,7 @@ docker-compose up -d
 1. 本项目为教学实训项目，医疗相关内容仅供参考，不能替代专业医生诊断
 2. 生产环境部署请修改默认密码和盐值
 3. 建议使用 HTTPS 部署，保护用户数据安全
-4. 定期备份数据库文件
+4. 定期备份 MySQL 数据库
 
 ## License
 

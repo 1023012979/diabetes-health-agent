@@ -8,6 +8,14 @@ import requests
 import json
 import os
 import random
+import re
+
+# 确保加载 .env（兼容各种启动方式）
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(__file__), '.env'), override=True)
+except Exception:
+    pass
 
 # ===== LLM 提供商配置 =====
 # ollama: 本地Ollama模型（免费，需要先安装Ollama并拉取模型）
@@ -25,10 +33,33 @@ DEEPSEEK_API_KEY = os.environ.get('DEEPSEEK_API_KEY', '')
 DEEPSEEK_API_BASE = os.environ.get('DEEPSEEK_API_BASE', 'https://api.deepseek.com/v1')
 DEEPSEEK_MODEL = os.environ.get('DEEPSEEK_MODEL', 'deepseek-chat')
 
-# Dify 配置（需要Dify实例）
-DIFY_API_KEY = os.environ.get('DIFY_API_KEY', '')
+# ===== Dify 配置（需要Dify实例） =====
 DIFY_API_BASE = os.environ.get('DIFY_API_BASE', 'http://localhost/v1')
 DIFY_USER_ID = os.environ.get('DIFY_USER_ID', 'diabetes-assistant-user')
+
+# 多应用路由：不同场景对应 Dify 里不同的应用
+# - chat:   AI 智能助手（普通对话）
+# - doctor: 医师聊天助手（医师问诊）
+# - risk:   个人信息管理及风险预测工作流
+# - plan:   生活方案定制工作流
+# 兼容旧配置 DIFY_API_KEY：若未单独配 chat key，则用它兜底
+_DIFY_CHAT_FALLBACK = os.environ.get('DIFY_API_KEY', '')
+DIFY_KEYS = {
+    'chat':         os.environ.get('DIFY_CHAT_KEY',   _DIFY_CHAT_FALLBACK),
+    'doctor':       os.environ.get('DIFY_DOCTOR_KEY',  ''),
+    'doctor_zhang': os.environ.get('DIFY_DOCTOR_ZHANG_KEY', ''),
+    'doctor_li':    os.environ.get('DIFY_DOCTOR_LI_KEY',    ''),
+    'doctor_wang':  os.environ.get('DIFY_DOCTOR_WANG_KEY',  ''),
+    'risk':         os.environ.get('DIFY_RISK_KEY',    ''),
+    'plan':         os.environ.get('DIFY_PLAN_KEY',    ''),
+    'checkin':      os.environ.get('DIFY_CHECKIN_KEY', ''),
+    'data':         os.environ.get('DIFY_DATA_KEY',    ''),
+    'article':      os.environ.get('DIFY_ARTICLE_KEY', ''),
+    'admin':        os.environ.get('DIFY_ADMIN_KEY',   ''),
+}
+
+# 会话连续性：按 (场景, 用户) 记录 Dify conversation_id
+_dify_conversations = {}
 
 # 系统提示词
 SYSTEM_PROMPTS = {
@@ -60,14 +91,14 @@ SYSTEM_PROMPTS = {
 }
 
 
-def _call_llm(messages, temperature=0.7, max_tokens=2000):
-    """统一调用LLM，根据配置选择提供商"""
+def _call_llm(messages, temperature=0.7, max_tokens=2000, conversation_key=None, scene='chat'):
+    """统一调用LLM，根据配置选择提供商。scene 仅 dify 模式下生效。"""
     if LLM_PROVIDER == 'ollama':
         return _call_ollama(messages, temperature, max_tokens)
     elif LLM_PROVIDER == 'deepseek':
         return _call_deepseek(messages, temperature, max_tokens)
     elif LLM_PROVIDER == 'dify':
-        return _call_dify(messages, temperature, max_tokens)
+        return _call_dify(messages, temperature, max_tokens, conversation_key, scene)
     else:
         return None  # mock模式
 
@@ -125,43 +156,131 @@ def _call_deepseek(messages, temperature=0.7, max_tokens=2000):
         return None
 
 
-def _call_dify(messages, temperature=0.7, max_tokens=2000):
-    """调用 Dify 平台 API"""
-    if not DIFY_API_KEY:
-        print('Dify API Key 未配置，请设置环境变量 DIFY_API_KEY')
+def _call_dify(messages, temperature=0.7, max_tokens=2000, conversation_key=None, scene='chat'):
+    """调用 Dify 平台 API（聊天应用/Agent）。自动兼容 blocking 和 streaming。"""
+    api_key = DIFY_KEYS.get(scene) or DIFY_KEYS['chat']
+    if not api_key:
+        print(f'Dify API Key 未配置（场景={scene}）')
         return None
     try:
-        # 提取最后一条用户消息
         user_query = ''
         for msg in reversed(messages):
             if msg['role'] == 'user':
                 user_query = msg['content']
                 break
-
+        conv_key = f'{scene}:{conversation_key}' if conversation_key else None
+        conv_id = _dify_conversations.get(conv_key, '') if conv_key else ''
+        payload = {
+            'inputs': {},
+            'query': user_query,
+            'conversation_id': conv_id,
+            'user': DIFY_USER_ID,
+        }
         response = requests.post(
             f'{DIFY_API_BASE}/chat-messages',
-            headers={
-                'Authorization': f'Bearer {DIFY_API_KEY}',
-                'Content-Type': 'application/json'
-            },
-            json={
-                'inputs': {},
-                'query': user_query,
-                'response_mode': 'blocking',
-                'conversation_id': '',
-                'user': DIFY_USER_ID
-            },
-            timeout=60
+            headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'},
+            json={**payload, 'response_mode': 'blocking'},
+            timeout=120,
         )
+        if response.status_code == 400 and 'blocking' in (response.text or ''):
+            return _call_dify_streaming(api_key, payload, conv_key)
         response.raise_for_status()
         data = response.json()
-        return data.get('answer', '')
+        if conv_key and data.get('conversation_id'):
+            _dify_conversations[conv_key] = data['conversation_id']
+        answer = data.get('answer', '') or ''
+        answer = re.sub(r'<think>.*?</think>', '', answer, flags=re.DOTALL)
+        answer = answer.replace('<!--dify-deepseek-reasoning-->', '').strip()
+        return answer
     except Exception as e:
-        print(f'Dify API 调用失败: {e}')
+        print(f'Dify API 调用失败（场景={scene}）: {e}')
         return None
 
 
-def chat_with_ai(message, history=None):
+def _call_dify_streaming(api_key, payload, conv_key):
+    """Agent 应用用 streaming 模式，从 SSE 流里拼 answer"""
+    try:
+        response = requests.post(
+            f'{DIFY_API_BASE}/chat-messages',
+            headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'},
+            json={**payload, 'response_mode': 'streaming'},
+            timeout=180, stream=True,
+        )
+        response.raise_for_status()
+        answer_parts = []
+        for raw in response.iter_lines(decode_unicode=True):
+            if not raw or not raw.startswith('data:'):
+                continue
+            try:
+                evt = json.loads(raw[5:].strip())
+            except Exception:
+                continue
+            if evt.get('event') in ('message', 'agent_message') and evt.get('answer'):
+                answer_parts.append(evt['answer'])
+            elif evt.get('event') == 'message_end':
+                cid = evt.get('conversation_id')
+                if conv_key and cid:
+                    _dify_conversations[conv_key] = cid
+        answer = ''.join(answer_parts)
+        answer = re.sub(r'<think>.*?</think>', '', answer, flags=re.DOTALL)
+        answer = answer.replace('<!--dify-deepseek-reasoning-->', '').strip()
+        return answer or None
+    except Exception as e:
+        print(f'Dify streaming 调用失败: {e}')
+        return None
+
+
+def _call_dify_workflow(scene, inputs):
+    """调用 Dify 工作流，返回 outputs 字典；失败返回 None。
+    scene 必须是 DIFY_KEYS 里的 key（risk / plan 等）。
+    """
+    api_key = DIFY_KEYS.get(scene, '')
+    if not api_key:
+        print(f'Dify 工作流 Key 未配置（场景={scene}），使用本地兜底')
+        return None
+    try:
+        response = requests.post(
+            f'{DIFY_API_BASE}/workflows/run',
+            headers={
+                'Authorization': f'Bearer {api_key}',
+                'Content-Type': 'application/json'
+            },
+            json={
+                'inputs': inputs,
+                'response_mode': 'blocking',
+                'user': DIFY_USER_ID
+            },
+            timeout=180
+        )
+        response.raise_for_status()
+        data = response.json()
+        # Dify workflows/run 成功时返回 {data: {outputs: {...}, ...}}
+        outputs = (data.get('data') or {}).get('outputs') or data.get('outputs') or {}
+        # 清洗所有字符串型 outputs 中的 <think> 推理内容
+        if isinstance(outputs, dict):
+            for k, v in list(outputs.items()):
+                if isinstance(v, str):
+                    v2 = re.sub(r'<think>.*?</think>', '', v, flags=re.DOTALL)
+                    v2 = v2.replace('<!--dify-deepseek-reasoning-->', '').strip()
+                    outputs[k] = v2
+        return outputs if isinstance(outputs, dict) else {'result': outputs}
+    except Exception as e:
+        print(f'Dify 工作流调用失败（场景={scene}）: {e}')
+        return None
+
+
+def _to_dify_gender(g):
+    return {'male': '男', 'female': '女'}.get(g, g or '')
+
+def _to_dify_yn(v):
+    if v in ('yes', True, 1, '有', '是'):
+        return '有'
+    if v in ('no', False, 0, '无', '否'):
+        return '无'
+    return v or ''
+
+
+def chat_with_ai(message, history=None, username=None):
     """AI健康助手对话"""
     if LLM_PROVIDER != 'mock':
         messages = [{'role': 'system', 'content': SYSTEM_PROMPTS['ai_assistant']}]
@@ -169,7 +288,7 @@ def chat_with_ai(message, history=None):
             for msg in history[-10:]:
                 messages.append({'role': msg['role'], 'content': msg['content']})
         messages.append({'role': 'user', 'content': message})
-        result = _call_llm(messages, temperature=0.7)
+        result = _call_llm(messages, temperature=0.7, conversation_key=username)
         if result:
             return result
 
@@ -185,178 +304,163 @@ def chat_with_ai(message, history=None):
     return random.choice(responses)
 
 
-def chat_with_doctor(message, doctor_name='张医生'):
-    """医师咨询"""
-    if LLM_PROVIDER != 'mock':
+def chat_with_doctor(message, doctor_name='张医生', username=None):
+    """医师咨询：按医生名路由到对应 Dify 专属助手"""
+    name_map = {
+        '张明远': 'doctor_zhang',
+        '张医生':  'doctor_zhang',
+        '李雪梅': 'doctor_li',
+        '李医生':  'doctor_li',
+        '王建明': 'doctor_wang',
+        '王医生':  'doctor_wang',
+    }
+    scene = name_map.get(doctor_name, 'doctor_zhang')
+    api_key = DIFY_KEYS.get(scene) or DIFY_KEYS['doctor'] or DIFY_KEYS['chat']
+    print(f'[DEBUG] doctor_name={doctor_name}, scene={scene}, api_key={api_key[:20]}...')
+
+    if LLM_PROVIDER == 'dify' and api_key:
         messages = [
             {'role': 'system', 'content': SYSTEM_PROMPTS['doctor'].replace('张医生', doctor_name)},
             {'role': 'user', 'content': message}
         ]
-        result = _call_llm(messages, temperature=0.6)
+        # scene 用医生专属 key，conv_key 自动带 scene 前缀，各医生会话独立
+        saved = DIFY_KEYS.get(scene)
+        DIFY_KEYS[scene] = api_key
+        try:
+            result = _call_dify(messages, conversation_key=username, scene=scene)
+        finally:
+            DIFY_KEYS[scene] = saved
+        if result:
+            return result
+    elif LLM_PROVIDER != 'mock':
+        messages = [
+            {'role': 'system', 'content': SYSTEM_PROMPTS['doctor'].replace('张医生', doctor_name)},
+            {'role': 'user', 'content': message}
+        ]
+        result = _call_llm(messages, temperature=0.6, conversation_key=username)
         if result:
             return result
 
     return f'您好，我是{doctor_name}。关于您提到的问题，建议您注意生活方式的调整，定期复查。如果症状加重或有其他不适，请及时预约线下就诊。'
 
 
-def assess_risk(info):
-    """糖尿病风险评估"""
-    # 优先用本地算法（准确、快速、不依赖大模型）
-    score_result = _calc_risk_score(info)
+def generate_plan(data):
+    """调 Dify 方案定制工作流，返回 {diet, exercise, tips} 字典"""
+    username = data.get('username', '')
+    gender = _to_dify_gender(data.get('gender', ''))
+    family_history = _to_dify_yn(data.get('family_history', data.get('familyHistory', '无')))
+    has_diabetes = _to_dify_yn(data.get('has_diabetes', data.get('hasDiabetes', '无')))
+    disease_type = data.get('disease_type', data.get('diseaseType', '健康人'))
+    risk_level = data.get('risk_level', data.get('riskLevel', '中风险'))
+    bmi = data.get('bmi', 0)
 
-    # 如果配置了LLM，可以用LLM生成更详细的建议
-    if LLM_PROVIDER != 'mock':
-        messages = [
-            {'role': 'system', 'content': SYSTEM_PROMPTS['risk_assessment']},
-            {'role': 'user', 'content': json.dumps(info, ensure_ascii=False)}
-        ]
-        result = _call_llm(messages, temperature=0.3)
-        if result:
-            try:
-                start = result.find('{')
-                end = result.rfind('}') + 1
-                if start >= 0 and end > start:
-                    llm_result = json.loads(result[start:end])
-                    # 用LLM的建议，但分数用本地算法的（更准确）
-                    score_result['riskDesc'] = llm_result.get('riskDesc', score_result['riskDesc'])
-                    score_result['advice'] = llm_result.get('advice', score_result['advice'])
-            except:
-                pass
+    inputs = {
+        'username': username,
+        'age': data.get('age', 40),
+        'gender': gender,
+        'height': data.get('height', 170),
+        'weight': data.get('weight', 70),
+        'waistline': data.get('waistline', 85),
+        'systolic_pressure': data.get('systolic_pressure', data.get('systolicPressure', 120)),
+        'family_history': family_history,
+        'bmi': bmi,
+        'has_diabetes': has_diabetes,
+        'disease_type': disease_type,
+        'risk_level': risk_level,
+    }
 
-    return score_result
+    outputs = _call_dify_workflow('plan', inputs)
+    if outputs:
+        plan_text = outputs.get('plan') or outputs.get('result') or outputs.get('output') or ''
+        if plan_text:
+            # 按 "## 二、运动方案" 拆 diet / exercise / tips
+            diet, exercise, tips = plan_text, '', ''
+            m2 = re.search(r'##\s*二、.*?运动', plan_text)
+            m3 = re.search(r'##\s*三、', plan_text)
+            if m2:
+                diet = plan_text[:m2.start()].strip()
+                if m3:
+                    exercise = plan_text[m2.start():m3.start()].strip()
+                    tips = plan_text[m3.start():].strip()
+                else:
+                    exercise = plan_text[m2.start():].strip()
+            # 去掉各段开头的大标题
+            diet = re.sub(r'^##\s*[一二三]、.*?\n', '', diet).strip()
+            exercise = re.sub(r'^##\s*[一二三]、.*?\n', '', exercise).strip()
+            tips = re.sub(r'^##\s*[一二三]、.*?\n', '', tips).strip()
+            return {'diet': diet, 'exercise': exercise, 'tips': [tips] if tips else []}
 
-
-def _calc_risk_score(info):
-    """本地风险评估算法（中国糖尿病风险评分表）"""
-    score = 0
-    age = int(info.get('age', 0))
-    gender = info.get('gender', 'male')
-    height = float(info.get('height', 170))
-    weight = float(info.get('weight', 65))
-    waistline = info.get('waistline')
-    systolic_pressure = info.get('systolicPressure')
-    family_history = info.get('familyHistory', 'no')
-
-    # 年龄
-    if 20 <= age <= 24: score += 0
-    elif 25 <= age <= 34: score += 4
-    elif 35 <= age <= 39: score += 8
-    elif 40 <= age <= 44: score += 11
-    elif 45 <= age <= 49: score += 12
-    elif 50 <= age <= 54: score += 13
-    elif 55 <= age <= 59: score += 15
-    elif 60 <= age <= 64: score += 16
-    elif 65 <= age <= 74: score += 18
-
-    # BMI
-    bmi = weight / ((height / 100) ** 2)
-    if bmi < 22.0: score += 0
-    elif bmi < 24.0: score += 1
-    elif bmi < 30.0: score += 3
-    else: score += 5
-
-    # 腰围
-    if waistline:
-        w = float(waistline)
-        if gender == 'male':
-            if w < 75: score += 0
-            elif w < 80: score += 3
-            elif w < 85: score += 5
-            elif w < 90: score += 7
-            elif w < 95: score += 8
-            else: score += 10
-        else:
-            if w < 70: score += 0
-            elif w < 75: score += 3
-            elif w < 80: score += 5
-            elif w < 85: score += 7
-            elif w < 90: score += 8
-            else: score += 10
-
-    # 收缩压
-    if systolic_pressure:
-        p = float(systolic_pressure)
-        if p < 110: score += 0
-        elif p < 120: score += 1
-        elif p < 130: score += 3
-        elif p < 140: score += 6
-        elif p < 150: score += 7
-        elif p < 160: score += 8
-        else: score += 10
-
-    # 家族史
-    if family_history == 'yes':
-        score += 6
-
-    # 性别
-    if gender == 'male':
-        score += 2
-
-    # 风险判断
-    if score >= 25:
-        risk_level = '高风险'
-        risk_desc = '您的糖尿病风险评分较高，建议尽快到医院进行进一步检查。'
-        advice = '1. 立即就医，进行口服葡萄糖耐量试验（OGTT）\n2. 严格控制饮食，减少高糖高脂食物摄入\n3. 增加运动量，每周至少150分钟中等强度运动\n4. 控制体重，如超重建议减重5-10%\n5. 定期监测血糖，密切关注血糖变化'
-    elif score >= 15:
-        risk_level = '中风险'
-        risk_desc = '您的糖尿病风险评分中等，需要注意生活方式的调整。'
-        advice = '1. 改善饮食习惯，控制总热量摄入\n2. 增加日常活动量，避免久坐\n3. 保持健康体重，避免腹型肥胖\n4. 每半年检查一次空腹血糖和糖化血红蛋白\n5. 学习糖尿病相关知识，提高健康意识'
-    else:
-        risk_level = '低风险'
-        risk_desc = '您的糖尿病风险评分较低，继续保持健康的生活方式。'
-        advice = '1. 保持均衡饮食，多吃蔬菜水果\n2. 坚持规律运动，每周至少150分钟\n3. 保持良好作息，避免熬夜\n4. 每年进行一次健康体检\n5. 保持积极乐观的心态'
-
+    # 兜底：本地 mock
     return {
-        'score': score,
-        'riskLevel': risk_level,
-        'riskDesc': risk_desc,
-        'advice': advice,
-        'bmi': round(bmi, 1)
+        'diet': '**早餐**\n- 燕麦粥一碗 + 水煮蛋1个 + 无糖豆浆250ml\n\n**午餐**\n- 杂粮饭150g + 清蒸鱼100g + 绿叶菜200g\n\n**晚餐**\n- 红薯100g + 鸡胸肉100g + 蔬菜200g',
+        'exercise': '**周一** 快走40分钟\n**周二** 力量训练30分钟 + 快走20分钟\n**周三** 骑车45分钟\n**周四** 快走30分钟 + 拉伸\n**周五** 力量训练30分钟 + 快走20分钟',
+        'tips': ['控制总热量，保持健康体重', '规律运动，每周至少150分钟', '定期监测血糖']
     }
 
 
-def generate_plan(user_info):
-    """生成个性化方案"""
-    if LLM_PROVIDER != 'mock':
-        messages = [
-            {'role': 'system', 'content': SYSTEM_PROMPTS['plan_generator']},
-            {'role': 'user', 'content': json.dumps(user_info, ensure_ascii=False)}
-        ]
-        result = _call_llm(messages, temperature=0.8)
-        if result:
-            try:
-                start = result.find('{')
-                end = result.rfind('}') + 1
-                if start >= 0 and end > start:
-                    plan = json.loads(result[start:end])
-                    if 'diet' in plan and 'exercise' in plan:
-                        return plan
-            except:
-                pass
+def analyze_checkin(username):
+    """调 Dify 智能打卡分析工作流，返回分析报告文本"""
+    if LLM_PROVIDER != 'dify' or not DIFY_KEYS.get('checkin'):
+        return None
+    outputs = _call_dify_workflow('checkin', {'username': username})
+    if not outputs:
+        return None
+    for k in ('report', 'analysis', 'result', 'text', 'output', 'content'):
+        v = outputs.get(k)
+        if isinstance(v, str) and v:
+            return v
+    return '\n'.join(f'{k}: {v}' for k, v in outputs.items())
 
-    # 降级：默认方案
-    return {
-        'diet': [
-            {'meal': '早餐', 'food': '全麦面包2片 + 煮鸡蛋1个 + 无糖豆浆250ml + 凉拌黄瓜', 'calories': '约350千卡'},
-            {'meal': '上午加餐', 'food': '苹果1个（中等大小）', 'calories': '约90千卡'},
-            {'meal': '午餐', 'food': '糙米饭1碗 + 清蒸鱼100g + 炒时蔬200g + 豆腐汤', 'calories': '约550千卡'},
-            {'meal': '下午加餐', 'food': '无糖酸奶150g + 坚果10g', 'calories': '约150千卡'},
-            {'meal': '晚餐', 'food': '杂粮粥1碗 + 鸡胸肉80g + 蒜蓉西兰花200g', 'calories': '约400千卡'}
-        ],
-        'exercise': [
-            {'day': '周一', 'type': '快走', 'duration': '40分钟', 'intensity': '中等'},
-            {'day': '周二', 'type': '游泳', 'duration': '30分钟', 'intensity': '中等'},
-            {'day': '周三', 'type': '快走 + 力量训练', 'duration': '45分钟', 'intensity': '中等'},
-            {'day': '周四', 'type': '骑自行车', 'duration': '40分钟', 'intensity': '中等'},
-            {'day': '周五', 'type': '快走', 'duration': '40分钟', 'intensity': '中等'},
-            {'day': '周六', 'type': '广场舞/羽毛球', 'duration': '60分钟', 'intensity': '中高'},
-            {'day': '周日', 'type': '散步 + 拉伸', 'duration': '30分钟', 'intensity': '低'}
-        ],
-        'tips': [
-            '控制每日总热量摄入，保持健康体重',
-            '选择低升糖指数食物，少食多餐',
-            '规律运动，每周至少150分钟中等强度运动',
-            '定期监测血糖，做好记录',
-            '保持良好心态，避免焦虑和压力'
-        ]
-    }
+
+def nl2sql(intention):
+    """调 Dify 数据管理工作流。优先返回纯 SQL 字符串；若 Dify 已直接执行并返回结果 JSON，则返回 (columns, rows) 元组。"""
+    if LLM_PROVIDER != 'dify' or not DIFY_KEYS.get('data'):
+        return None
+    outputs = _call_dify_workflow('data', {'intention': intention})
+    if not outputs:
+        return None
+    # Dify 工作流现在返回 result = 后端 text2sql 接口的完整 JSON 响应
+    for k in ('result', 'sql', 'query', 'text', 'output'):
+        v = outputs.get(k)
+        if isinstance(v, str) and v.strip():
+            v = v.strip()
+            # 尝试解析为 JSON（说明 Dify 已经执行了查询）
+            try:
+                parsed = json.loads(v)
+                if isinstance(parsed, dict) and 'data' in parsed and 'rows' in parsed.get('data', {}):
+                    d = parsed['data']
+                    return {'columns': d.get('columns', []), 'rows': d.get('rows', []), 'count': d.get('count', 0)}
+            except Exception:
+                pass
+            # 否则当作 SQL 字符串
+            if v.startswith('```'):
+                v = re.sub(r'^```(?:sql)?\s*', '', v)
+                v = re.sub(r'```$', '', v).strip()
+            return v
+    return None
+
+
+def generate_article(topic, target_audience='糖尿病高风险人群', article_length='800字'):
+    """调 Dify 健康资讯生成工作流，返回文章 HTML/Markdown 文本"""
+    if LLM_PROVIDER != 'dify' or not DIFY_KEYS.get('article'):
+        return None
+    outputs = _call_dify_workflow('article', {
+        'topic': topic,
+        'target_audience': target_audience,
+        'article_length': article_length,
+    })
+    if not outputs:
+        return None
+    for k in ('article', 'content', 'text', 'result', 'output', 'html'):
+        v = outputs.get(k)
+        if isinstance(v, str) and v:
+            return v
+    return '\n'.join(f'{k}: {v}' for k, v in outputs.items())
+
+
+def chat_with_admin(message, username='admin'):
+    """调 Dify AI 管理助手聊天应用"""
+    if LLM_PROVIDER != 'dify' or not DIFY_KEYS.get('admin'):
+        return None
+    messages = [{'role': 'user', 'content': message}]
+    return _call_dify(messages, conversation_key=username, scene='admin')

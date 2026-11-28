@@ -3,17 +3,14 @@
  */
 let gender = '';
 let familyHistory = 'no';
+let smoking = 'no';
 
 window.onload = function () {
     if (!Utils.checkLogin()) return;
 
     // 加载临时数据
     const tempData = JSON.parse(localStorage.getItem('da_temp_profile') || '{}');
-    if (tempData.hasDiabetes !== 'no') {
-        // 如果不是未患病，返回上一步
-        window.location.href = 'diabetesinfo.html';
-        return;
-    }
+    // 已患病和未患病都可以填写基本信息
 
     // 加载已有信息
     const currentUser = DataStore.getCurrentUser();
@@ -26,6 +23,9 @@ window.onload = function () {
         if (profile.weight) document.getElementById('weight').value = profile.weight;
         if (profile.waistline) document.getElementById('waistline').value = profile.waistline;
         if (profile.systolicPressure) document.getElementById('systolicPressure').value = profile.systolicPressure;
+        if (profile.fastingBloodGlucose) document.getElementById('fastingBloodGlucose').value = profile.fastingBloodGlucose;
+        if (profile.exerciseFrequency) document.getElementById('exerciseFrequency').value = profile.exerciseFrequency;
+        if (profile.smoking) selectSmoking(profile.smoking);
     }
 };
 
@@ -59,6 +59,20 @@ function selectFamily(value) {
     }
 }
 
+// 选择吸烟
+function selectSmoking(value) {
+    smoking = value;
+    const noBtn = document.getElementById('smokingNo');
+    const yesBtn = document.getElementById('smokingYes');
+    if (value === 'no') {
+        noBtn.className = 'p-3 border-2 border-blue-500 bg-blue-50 rounded-lg text-sm transition';
+        yesBtn.className = 'p-3 border border-gray-300 rounded-lg text-sm hover:border-blue-500 transition';
+    } else {
+        yesBtn.className = 'p-3 border-2 border-blue-500 bg-blue-50 rounded-lg text-sm transition';
+        noBtn.className = 'p-3 border border-gray-300 rounded-lg text-sm hover:border-blue-500 transition';
+    }
+}
+
 // 提交信息
 async function submitInfo() {
     const age = document.getElementById('age').value;
@@ -66,6 +80,8 @@ async function submitInfo() {
     const weight = document.getElementById('weight').value;
     const waistline = document.getElementById('waistline').value;
     const systolicPressure = document.getElementById('systolicPressure').value;
+    const fastingBloodGlucose = document.getElementById('fastingBloodGlucose').value;
+    const exerciseFrequency = document.getElementById('exerciseFrequency').value;
 
     // 验证
     if (!age) {
@@ -89,6 +105,15 @@ async function submitInfo() {
         return;
     }
 
+    if (fastingBloodGlucose && (fastingBloodGlucose < 2 || fastingBloodGlucose > 30)) {
+        alert('空腹血糖值需在2-30 mmol/L之间');
+        return;
+    }
+    if (exerciseFrequency && (exerciseFrequency < 0 || exerciseFrequency > 7)) {
+        alert('每周运动次数需在0-7次之间');
+        return;
+    }
+
     // 显示加载
     document.getElementById('loadingOverlay').classList.remove('hidden');
 
@@ -99,25 +124,26 @@ async function submitInfo() {
         height: parseFloat(height),
         weight: parseFloat(weight),
         waistline: waistline ? parseFloat(waistline) : null,
-        systolicPressure: systolicPressure ? parseFloat(systolicPressure) : null
+        systolicPressure: systolicPressure ? parseFloat(systolicPressure) : null,
+        fastingBloodGlucose: fastingBloodGlucose ? parseFloat(fastingBloodGlucose) : null,
+        exerciseFrequency: exerciseFrequency ? parseFloat(exerciseFrequency) : null,
+        smoking: smoking
     };
 
-    // 调用风险评估
+    const tempData = JSON.parse(localStorage.getItem('da_temp_profile') || '{}');
+    const hasDiabetes = tempData.hasDiabetes || 'no';
+    const diabetesType = tempData.diabetesType || '';
+
+    // 调用风险评估（不管是否患病都做）
     const res = await API.assessDiabetesRisk(userInfo);
     document.getElementById('loadingOverlay').classList.add('hidden');
     if (res.success) {
-        // 保存用户信息到后端
         const currentUser = DataStore.getCurrentUser();
-        const profile = { ...userInfo, hasDiabetes: 'no', ...res.data };
+        const profile = { ...userInfo, hasDiabetes, diabetesType, ...res.data };
         await API.saveProfile(currentUser, profile);
         localStorage.removeItem('da_temp_profile');
-
-        // 保存评估结果到临时存储，用于结果页展示
         localStorage.setItem('da_assessment_result', JSON.stringify(res.data));
-
         Utils.showToast('评估完成');
-        setTimeout(() => {
-            window.location.href = 'assessment.html';
-        }, 500);
+        setTimeout(() => { Utils.navigateTo('userinfo/assessment.html'); }, 500);
     }
 }
